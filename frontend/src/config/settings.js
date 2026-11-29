@@ -88,7 +88,7 @@ export const settingsTabs = [
             type: "number",
             label: "Session timeout (minutes)",
             hint: "People are signed out after this long without activity.",
-            live: false,
+            live: true,
           },
           {
             key: "twoFactorAdmins",

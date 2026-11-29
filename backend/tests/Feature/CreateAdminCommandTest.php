@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\Setting;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
@@ -65,5 +67,45 @@ class CreateAdminCommandTest extends TestCase
         ])->assertFailed();
 
         $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_it_creates_an_admin_with_a_usjr_email_when_the_school_domain_is_required(): void
+    {
+        $this->requireSchoolDomain('usjr.edu.ph');
+
+        $this->artisan('attendly:create-admin', [
+            'email' => 'Head.Admin@USJR.edu.ph',
+            'name' => 'Head Admin',
+        ])
+            ->expectsQuestion('Password (at least 12 characters)', 'a-long-secret-1')
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'head.admin@usjr.edu.ph',
+            'role' => 'admin',
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_it_rejects_an_email_outside_the_school_domain_before_asking_for_a_password(): void
+    {
+        $this->requireSchoolDomain('usjr.edu.ph');
+
+        $this->artisan('attendly:create-admin', [
+            'email' => 'head.admin@gmail.com',
+            'name' => 'Head Admin',
+        ])
+            ->expectsOutputToContain('Use an @usjr.edu.ph email address.')
+            ->assertFailed();
+
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    private function requireSchoolDomain(string $domain): void
+    {
+        Setting::query()->create(['key' => 'school_domain', 'value' => $domain]);
+        Setting::query()->create(['key' => 'require_school_gmail', 'value' => 'true']);
+
+        app(SettingsService::class)->flush();
     }
 }

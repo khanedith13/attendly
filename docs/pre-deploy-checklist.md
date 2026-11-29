@@ -43,4 +43,4 @@ Tick every item before the first real event.
 
 ## 6. Known gaps to accept knowingly
 - [ ] Account creation does not verify that the person owns the school mailbox; anyone can sign up with an unused `@usjr.edu.ph` address
-- [ ] Admin settings marked "Backend later" (session timeout, two-factor for admins, the two email alerts) are saved but do not change behavior yet
+- [ ] Admin settings marked "Backend later" (two-factor for admins, the two email alerts) are saved but do not change behavior yet

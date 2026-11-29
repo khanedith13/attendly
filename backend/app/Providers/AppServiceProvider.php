@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Services\SessionTimeout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -27,6 +29,13 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         JsonResource::withoutWrapping();
+
+        // Reject a token that has been idle longer than the admin's session
+        // timeout. Sanctum calls this before it refreshes last_used_at.
+        Sanctum::authenticateAccessTokensUsing(
+            fn ($accessToken, bool $isValid): bool => $isValid
+                && app(SessionTimeout::class)->isActive($accessToken)
+        );
 
         RateLimiter::for('login', function (Request $request) {
             $email = Str::lower(trim((string) $request->input('email')));

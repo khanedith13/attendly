@@ -13,6 +13,6 @@ return [
     |
     */
 
-    'school_domain' => env('SCHOOL_DOMAIN', 'school.edu.ph'),
+    'school_domain' => env('SCHOOL_DOMAIN', 'usjr.edu.ph'),
 
 ];

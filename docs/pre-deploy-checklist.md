@@ -20,6 +20,7 @@ Tick every item before the first real event.
 - [ ] The API and the frontend are both served over HTTPS (phone cameras need it)
 - [ ] `.env` is not tracked by git (`git ls-files | findstr .env` shows only `.env.example`)
 - [ ] Upload limits allow a 5 MB selfie (nginx `client_max_body_size`, PHP `upload_max_filesize` and `post_max_size`)
+- [ ] The Laravel scheduler runs every minute (`* * * * * cd /path/to/backend && php artisan schedule:run >> /dev/null 2>&1`); `php artisan schedule:list` shows `attendance:mark-absent`
 
 ## 3. Manual test on a real phone
 - [ ] Create an account with a real `@usjr.edu.ph` address, and confirm a Gmail address is refused
@@ -42,4 +43,4 @@ Tick every item before the first real event.
 
 ## 6. Known gaps to accept knowingly
 - [ ] Account creation does not verify that the person owns the school mailbox; anyone can sign up with an unused `@usjr.edu.ph` address
-- [ ] Admin settings marked "Backend later" (auto-mark absent, session timeout, two-factor for admins, the two email alerts) are saved but do not change behavior yet
+- [ ] Admin settings marked "Backend later" (session timeout, two-factor for admins, the two email alerts) are saved but do not change behavior yet

@@ -70,7 +70,7 @@ export const settingsTabs = [
             type: "switch",
             label: "Auto-mark absent",
             description: "Mark no-shows when an event completes",
-            live: false,
+            live: true,
           },
         ],
       },

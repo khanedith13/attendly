@@ -7,6 +7,7 @@ use App\Http\Requests\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\EventOrganizer;
 use App\Models\User;
+use App\Services\AdminTwoFactor;
 use App\Services\AuditLogger;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
@@ -63,7 +64,8 @@ class AuthController extends Controller
 
     public function login(
         LoginRequest $request,
-        AuditLogger $audit
+        AuditLogger $audit,
+        AdminTwoFactor $twoFactor
     ): JsonResponse {
         $email = $request->validated()['email'];
         $user = User::where('email', $email)->first();
@@ -98,7 +100,61 @@ class AuthController extends Controller
             ], 403);
         }
 
-        $expires = $request->boolean('remember')
+        $remember = $request->boolean('remember');
+
+        if ($twoFactor->isRequiredFor($user)) {
+            try {
+                $challenge = $twoFactor->start($user, $remember);
+            } catch (Throwable $exception) {
+                report($exception);
+
+                return response()->json([
+                    'message' => 'The login code could not be sent. Try again in a moment.',
+                ], 503);
+            }
+
+            $audit->record($user, 'Login code sent', $email);
+
+            return response()->json([
+                'twoFactorRequired' => true,
+                'challenge' => $challenge,
+                'message' => 'We emailed a 6-digit login code to your school email.',
+            ], 202);
+        }
+
+        return $this->issueToken($user, $remember, $audit);
+    }
+
+    public function verifyTwoFactor(
+        Request $request,
+        AdminTwoFactor $twoFactor,
+        AuditLogger $audit
+    ): JsonResponse {
+        $validated = $request->validate([
+            'challenge' => ['required', 'string', 'max:100'],
+            'code' => ['required', 'digits:6'],
+        ]);
+
+        $result = $twoFactor->verify(
+            $validated['challenge'],
+            (string) $validated['code']
+        );
+
+        if (! $result) {
+            return response()->json([
+                'message' => 'That code is incorrect or has expired.',
+            ], 422);
+        }
+
+        return $this->issueToken($result['user'], $result['remember'], $audit);
+    }
+
+    private function issueToken(
+        User $user,
+        bool $remember,
+        AuditLogger $audit
+    ): JsonResponse {
+        $expires = $remember
             ? now()->addDays(30)
             : now()->addDay();
 
@@ -108,7 +164,7 @@ class AuthController extends Controller
             $expires
         )->plainTextToken;
 
-        $audit->record($user, 'Logged in', $email);
+        $audit->record($user, 'Logged in', $user->email);
 
         return response()->json([
             'user' => new UserResource($user),

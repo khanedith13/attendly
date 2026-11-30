@@ -8,6 +8,28 @@ export async function login({ email, password, remember = true }) {
     remember,
   });
 
+  // An admin with two-factor on gets a challenge instead of a session.
+  if (data.twoFactorRequired) {
+    return data;
+  }
+
+  storage.setSession(
+    {
+      token: data.token,
+      user: data.user,
+    },
+    { remember },
+  );
+
+  return data;
+}
+
+export async function verifyTwoFactor({ challenge, code, remember = true }) {
+  const { data } = await api.post("/auth/two-factor", {
+    challenge,
+    code: code.trim(),
+  });
+
   storage.setSession(
     {
       token: data.token,

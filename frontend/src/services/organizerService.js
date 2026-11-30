@@ -1,4 +1,3 @@
-import { ApiError } from "../api/ApiError";
 import api from "../api/axios";
 import { notifyReviewsChanged } from "../utils/reviewBus";
 
@@ -73,8 +72,13 @@ export async function getRegistrations() {
   return data;
 }
 
-export async function sendReminder() {
-  throw new ApiError("Email reminders are not configured on the server.", 501);
+export async function sendReminder(user, values) {
+  void user;
+  const { data } = await api.post("/organizer/reminders", {
+    eventId: values.eventId,
+    message: values.message.trim(),
+  });
+  return data;
 }
 
 export async function getOrganizerProfile() {

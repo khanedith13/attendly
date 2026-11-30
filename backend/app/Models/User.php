@@ -57,4 +57,16 @@ class User extends Authenticatable
     {
         return in_array($this->role, $roles, true);
     }
+
+    /**
+     * Event reminders are on unless the student switched them off under
+     * My Account. A student who never saved preferences still gets them.
+     */
+    public function wantsReminders(): bool
+    {
+        return filter_var(
+            $this->notification_preferences['reminders'] ?? true,
+            FILTER_VALIDATE_BOOLEAN,
+        );
+    }
 }

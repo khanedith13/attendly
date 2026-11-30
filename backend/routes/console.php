@@ -11,3 +11,7 @@ Artisan::command('inspire', function () {
 Schedule::command('attendance:mark-absent')
     ->everyFiveMinutes()
     ->withoutOverlapping();
+
+Schedule::command('events:send-reminders')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

@@ -59,6 +59,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->ip());
         });
 
+        RateLimiter::for('organizer-reminders', function (Request $request) {
+            return Limit::perMinute(5)->by('user:'.$request->user()?->id.'|'.$request->ip());
+        });
+
         // Many students share one school network at an event, so the IP limit is
         // generous and the tight limit applies per student ID on that IP.
         RateLimiter::for('guest-attendance', function (Request $request) {

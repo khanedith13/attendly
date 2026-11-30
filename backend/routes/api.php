@@ -13,6 +13,7 @@ use App\Http\Controllers\StudentRegistrationController;
 use App\Http\Controllers\OrganizerDashboardController;
 use App\Http\Controllers\OrganizerRosterController;
 use App\Http\Controllers\OrganizerProfileController;
+use App\Http\Controllers\OrganizerReminderController;
 use App\Http\Controllers\AdminSettingsController;
 use App\Http\Controllers\AdminAuditLogController;
 use App\Http\Controllers\AdminOrganizerController;
@@ -117,6 +118,8 @@ Route::middleware(['auth:sanctum', 'active', 'role:organizer'])
         Route::get('/registrations', [OrganizerRosterController::class, 'registrations']);
         Route::get('/profile', [OrganizerProfileController::class, 'show']);
         Route::put('/profile', [OrganizerProfileController::class, 'update']);
+        Route::post('/reminders', [OrganizerReminderController::class, 'store'])
+            ->middleware('throttle:organizer-reminders');
 
         Route::get('/events', [OrganizerEventController::class, 'index']);
         Route::post('/events', [OrganizerEventController::class, 'store']);

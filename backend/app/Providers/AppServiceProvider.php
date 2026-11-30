@@ -47,6 +47,10 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(3)->by($request->ip());
         });
 
+        RateLimiter::for('two-factor', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
+        });
+
         RateLimiter::for('forgot-password', function (Request $request) {
             return Limit::perMinute(3)->by($request->ip());
         });

@@ -95,7 +95,7 @@ export const settingsTabs = [
             type: "switch",
             label: "Two-factor for admins",
             description: "Require a second step at login",
-            live: false,
+            live: true,
           },
         ],
       },

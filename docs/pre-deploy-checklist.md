@@ -29,6 +29,7 @@ Tick every item before the first real event.
 - [ ] Student: register for an event, scan check-in, see the receipt with the selfie, check out
 - [ ] Organizer: sign up, get approved, create and publish an event, download both QR codes, see the roster and selfies
 - [ ] Admin: approve the organizer, flag an event, confirm students can no longer check in to it
+- [ ] With both email alerts on: sign up a new organizer and flag an event; every active admin receives one email each
 - [ ] Admin: turn on two-factor, log out, log in and receive the emailed code; know the recovery if mail is down (``UPDATE settings SET value = 'false' WHERE `key` = 'two_factor_admins';`` then `php artisan cache:clear`)
 - [ ] Open a QR link directly in a fresh tab; it must not show a 404
 
@@ -43,5 +44,4 @@ Tick every item before the first real event.
 - [ ] Database and selfie backups run nightly and one restore has been tested
 
 ## 6. Known gaps to accept knowingly
-- [ ] Admin settings marked "Backend later" (the two email alerts) are saved but do not change behavior yet
-- [ ] Admin settings marked "Backend later" (two-factor for admins, the two email alerts) are saved but do not change behavior yet
+- [ ] Account creation does not verify that the person owns the school mailbox; anyone can sign up with an unused `@usjr.edu.ph` address

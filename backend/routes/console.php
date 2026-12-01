@@ -15,3 +15,7 @@ Schedule::command('attendance:mark-absent')
 Schedule::command('events:send-reminders')
     ->everyFiveMinutes()
     ->withoutOverlapping();
+
+Schedule::command('attendance:purge-selfies')
+    ->dailyAt('03:00')
+    ->withoutOverlapping();

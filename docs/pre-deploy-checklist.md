@@ -1,12 +1,13 @@
 # Attendly pre-deployment checklist
 
-Tick every item before the first real event.
+Tick every item before the first real event. `docs/deployment.md` explains how to do the server items.
 
 ## 1. Automated checks
 - [ ] `php artisan test` passes (in `backend`)
 - [ ] `npm run lint` shows no output (in `frontend`)
 - [ ] `npm run build` finishes without errors, with `VITE_API_BASE_URL` set
 - [ ] `php artisan migrate:fresh` works on an empty scratch MySQL database (never on real data)
+- [ ] `php artisan attendly:preflight` on the server shows `PASS` on every line (it checks most of section 2 and proves the scheduler and the queue worker are running)
 
 ## 2. Configuration and security
 - [ ] `APP_ENV=production` and `APP_DEBUG=false`
@@ -20,8 +21,8 @@ Tick every item before the first real event.
 - [ ] The API and the frontend are both served over HTTPS (phone cameras need it)
 - [ ] `.env` is not tracked by git (`git ls-files | findstr .env` shows only `.env.example`)
 - [ ] Upload limits allow a 5 MB selfie (nginx `client_max_body_size`, PHP `upload_max_filesize` and `post_max_size`)
-- [ ] The Laravel scheduler runs every minute (`* * * * * cd /path/to/backend && php artisan schedule:run >> /dev/null 2>&1`); `php artisan schedule:list` shows `attendance:mark-absent` and `events:send-reminders`
-- [ ] A queue worker runs on the server (`php artisan queue:work --tries=1`, kept alive by Supervisor or systemd); organizer reminders are queued and are not delivered without it
+- [ ] The Laravel scheduler runs every minute (`* * * * * cd /path/to/backend && php artisan schedule:run >> /dev/null 2>&1`); `php artisan schedule:list` shows `attendance:mark-absent`, `events:send-reminders`, `attendance:purge-selfies`, `scheduler-heartbeat` and `RecordQueueHeartbeat`
+- [ ] A queue worker runs on the server (`php artisan queue:work --tries=1`, kept alive by Supervisor with `deploy/attendly-worker.conf`); organizer reminders are queued and are not delivered without it
 
 ## 3. Manual test on a real phone
 - [ ] Create an account with a real `@usjr.edu.ph` address, and confirm a Gmail address is refused
@@ -44,9 +45,9 @@ Tick every item before the first real event.
 - [ ] A 3 to 4 MB selfie uploads successfully
 
 ## 5. Privacy and data
-- [ ] Students are told their selfie is stored and who can see it
-- [ ] A retention rule exists for selfies, and someone can delete them
-- [ ] Database and selfie backups run nightly and one restore has been tested
+- [ ] The selfie screen tells students who can see their selfie and how many days it is kept
+- [ ] `SELFIE_RETENTION_DAYS` is set to the period you decided (default 90) and `php artisan attendance:purge-selfies` runs without errors
+- [ ] `deploy/backup.sh` runs nightly from cron, a copy is kept on another machine, and `deploy/restore-test.sh` has passed once
 
 ## 6. Known gaps to accept knowingly
 - [ ] Account creation does not verify that the person owns the school mailbox; anyone can sign up with an unused `@usjr.edu.ph` address

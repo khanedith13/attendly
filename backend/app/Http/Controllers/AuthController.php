@@ -233,6 +233,27 @@ class AuthController extends Controller
         return redirect()->away($login.'?verified=1');
     }
 
+    public function resendVerification(
+        Request $request,
+        EmailVerification $verification
+    ): \Illuminate\Http\Response {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:150'],
+        ]);
+
+        $user = User::where(
+            'email',
+            Str::lower(trim($validated['email']))
+        )->first();
+
+        if ($user && $user->status !== 'suspended') {
+            $verification->send($user);
+        }
+
+        // Do not reveal whether the email address belongs to an account.
+        return response()->noContent(202);
+    }
+
     public function me(Request $request): JsonResponse
     {
         return response()->json([

@@ -71,6 +71,11 @@ Route::prefix('auth')->group(function () {
         'verifyEmail',
     ])->whereNumber('id')->name('verification.verify');
     
+    Route::post('/verification-email', [
+        AuthController::class,
+        'resendVerification',
+    ])->middleware('throttle:resend-verification');
+
     Route::post('/forgot-password', [
         AuthController::class,
         'forgotPassword',

@@ -62,10 +62,12 @@ class UsjrAccountCreationTest extends TestCase
             'email' => 'maria.santos@usjr.edu.ph',
             'role' => 'student',
             'status' => 'active',
-        ]);
+            ]);
 
-        $this->postJson('/api/auth/login', [
-            'email' => 'maria.santos@usjr.edu.ph',
+            User::query()->where('email', 'maria.santos@usjr.edu.ph')->firstOrFail()->markEmailAsVerified();
+    
+            $this->postJson('/api/auth/login', [
+                'email' => 'maria.santos@usjr.edu.ph',
             'password' => 'Password123!',
         ])->assertOk()->assertJsonPath('user.role', 'student');
     }

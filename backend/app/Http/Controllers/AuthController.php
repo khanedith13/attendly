@@ -110,6 +110,19 @@ class AuthController extends Controller
                 'message' => 'This account has been suspended. Contact an administrator.',
             ], 403);
         }
+        if (! $user->hasVerifiedEmail()) {
+            $audit->record(
+                $user,
+                'Login blocked (email not verified)',
+                $email,
+                'failed'
+            );
+
+            return response()->json([
+                'message' => 'Verify your email before logging in. Check your inbox for the link.',
+                'code' => 'email_not_verified',
+            ], 403);
+        }
 
         $remember = $request->boolean('remember');
 

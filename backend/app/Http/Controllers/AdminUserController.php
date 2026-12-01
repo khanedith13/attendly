@@ -45,6 +45,8 @@ class AdminUserController extends Controller
             ]);
             $user->role = $data['role'];
             $user->status = $data['status'] ?? 'active';
+            // An administrator vouches for the address, so there is no link to click.
+            $user->email_verified_at = now();
             $user->save();
 
             if ($user->role === 'organizer') {

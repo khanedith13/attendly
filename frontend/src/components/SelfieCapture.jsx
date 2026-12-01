@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Button from "./Button";
 import Notice from "./Notice";
+import { readSettings } from "../services/settings";
 
 export default function SelfieCapture({ onCapture }) {
   const videoRef = useRef(null);
@@ -115,6 +116,11 @@ export default function SelfieCapture({ onCapture }) {
           </Button>
         </Notice>
       )}
+
+      <Notice tone="info">
+        Your selfie is only used to verify your attendance. The organizer of this event can see it, and it is
+        deleted automatically {readSettings().selfieRetentionDays} days after the event.
+      </Notice>
 
       <div className="attendance__center">
         {photo ? (

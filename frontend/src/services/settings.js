@@ -15,6 +15,7 @@ export const defaultSettings = {
   twoFactorAdmins: false,
   emailNewOrganizer: true,
   emailFlaggedEvent: true,
+  selfieRetentionDays: 90,
 };
 
 export function readSettings() {

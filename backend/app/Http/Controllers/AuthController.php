@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\AdminAlerts;
 use App\Services\AdminTwoFactor;
 use App\Services\AuditLogger;
+use App\Services\EmailVerification;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +27,8 @@ class AuthController extends Controller
     public function register(
         RegisterRequest $request,
         AuditLogger $audit,
-        AdminAlerts $alerts
+        AdminAlerts $alerts,
+        EmailVerification $verification
     ): JsonResponse {
         $data = $request->validated();
 
@@ -58,11 +60,13 @@ class AuthController extends Controller
             );
 
             return $user;
-        });
+            });
 
-        if ($user->role === 'organizer') {
-            $alerts->newOrganizerApplication($user);
-        }
+            $verification->send($user);
+    
+            if ($user->role === 'organizer') {
+                $alerts->newOrganizerApplication($user);
+            }
 
         return response()->json([
             'user' => new UserResource($user),

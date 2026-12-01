@@ -12,6 +12,7 @@ use App\Services\AdminTwoFactor;
 use App\Services\AuditLogger;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -189,6 +190,30 @@ class AuthController extends Controller
         $user->currentAccessToken()?->delete();
 
         return response()->noContent();
+    }
+
+    public function verifyEmail(
+        Request $request,
+        int $id,
+        string $hash,
+        AuditLogger $audit
+    ): RedirectResponse {
+        $login = rtrim((string) config('app.frontend_url'), '/').'/login';
+        $user = User::find($id);
+
+        if (
+            ! $request->hasValidSignature()
+            || ! $user
+            || ! hash_equals(sha1($user->getEmailForVerification()), $hash)
+        ) {
+            return redirect()->away($login.'?verified=invalid');
+        }
+
+        if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
+            $audit->record($user, 'Email verified', $user->email);
+        }
+
+        return redirect()->away($login.'?verified=1');
     }
 
     public function me(Request $request): JsonResponse

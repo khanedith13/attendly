@@ -37,6 +37,7 @@ api.interceptors.response.use(
         body.message ?? "Could not reach the server. Try again.",
         status,
         body.errors ?? {},
+        body.code ?? null,
       ),
     );
   },

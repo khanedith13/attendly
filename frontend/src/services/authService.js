@@ -86,6 +86,13 @@ export async function requestPasswordReset(email) {
   });
 }
 
+// Like the password reset, the server answers 202 whether or not the account exists.
+export async function resendVerificationEmail(email) {
+  await api.post("/auth/verification-email", {
+    email: email.trim().toLowerCase(),
+  });
+}
+
 export async function resetPassword({ token, email, password, password_confirmation }) {
   const { data } = await api.post("/auth/reset-password", {
     token,

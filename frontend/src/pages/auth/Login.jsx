@@ -5,6 +5,7 @@ import Button from "../../components/Button";
 import FormField from "../../components/FormField";
 import RoleTabs from "../../components/RoleTabs";
 import { useAuth } from "../../hooks/useAuth";
+import { resendVerificationEmail } from "../../services/authService";
 import AuthLayout from "../../layouts/AuthLayout";
 import { firstErrors } from "../../utils/apiErrors";
 import { homePath } from "../../utils/roles";
@@ -56,6 +57,10 @@ export default function Login() {
   const [code, setCode] = useState("");
   const [showForgot, setShowForgot] = useState(false);
   const closeForgot = useCallback(() => setShowForgot(false), []);
+  const [unverified, setUnverified] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
+  const verified = new URLSearchParams(location.search).get("verified");
 
   function handleChange(event) {
     const { name, value, type, checked } = event.target;
@@ -96,6 +101,8 @@ export default function Login() {
     if (Object.keys(next).length > 0) return;
 
     setSubmitting(true);
+    setUnverified(false);
+    setResent(false);
     try {
       const result = await login(
         { email: form.email, password: form.password, remember: form.remember },
@@ -111,12 +118,25 @@ export default function Login() {
 
       finishLogin(result);
     } catch (error) {
+      setUnverified(error.code === "email_not_verified");
       setErrors({
         ...firstErrors(error.errors),
         form: error.status === 422 ? undefined : error.message,
       });
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleResend() {
+    setResending(true);
+    try {
+      await resendVerificationEmail(form.email);
+      setResent(true);
+    } catch (error) {
+      setErrors({ form: error.message });
+    } finally {
+      setResending(false);
     }
   }
 
@@ -192,7 +212,15 @@ export default function Login() {
       <p className="auth__lead">Log in to manage your attendance and events.</p>
 
       {location.state?.registered && (
-        <p className="auth__notice">Account created. Log in to continue.</p>
+        <p className="auth__notice">
+        Account created. Check your email for a link to verify it, then log in.
+      </p>
+    )}
+    {verified === "1" && <p className="auth__notice">Email verified. You can now log in.</p>}
+    {verified === "invalid" && (
+      <p className="auth__form-error">
+        That verification link is invalid or has expired. Log in to get a new one.
+      </p>
       )}
 
       <RoleTabs value={role} onChange={setRole} />
@@ -237,6 +265,22 @@ export default function Login() {
         </div>
 
         {errors.form && <p className="auth__form-error">{errors.form}</p>}
+
+        {unverified && !resent && (
+          <button
+            type="button"
+            className="auth__link-btn"
+            onClick={handleResend}
+            disabled={resending}
+          >
+            {resending ? "Sending..." : "Resend verification email"}
+          </button>
+        )}
+        {resent && (
+          <p className="auth__notice">
+            If that account still needs verifying, we sent a new link. Check your email.
+          </p>
+        )}
 
         <Button type="submit" size="lg" className="btn--block" disabled={submitting}>
           {submitting ? "Logging in..." : "Log in to Attendly"}

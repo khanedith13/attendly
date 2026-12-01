@@ -66,6 +66,16 @@ Route::prefix('auth')->group(function () {
     Route::post('/two-factor', [AuthController::class, 'verifyTwoFactor'])
         ->middleware('throttle:two-factor');
 
+    Route::get('/verify-email/{id}/{hash}', [
+        AuthController::class,
+        'verifyEmail',
+    ])->whereNumber('id')->name('verification.verify');
+    
+    Route::post('/verification-email', [
+        AuthController::class,
+        'resendVerification',
+    ])->middleware('throttle:resend-verification');
+
     Route::post('/forgot-password', [
         AuthController::class,
         'forgotPassword',

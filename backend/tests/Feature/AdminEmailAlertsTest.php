@@ -56,7 +56,7 @@ class AdminEmailAlertsTest extends TestCase
         $this->postJson('/api/auth/register', $this->payload(['role' => 'student']))
             ->assertCreated();
 
-        Notification::assertNothingSent();
+            Notification::assertNotSentTo($this->admin, NewOrganizerApplicationNotification::class);
     }
 
     public function test_organizer_alert_respects_the_setting(): void
@@ -67,7 +67,7 @@ class AdminEmailAlertsTest extends TestCase
 
         $this->postJson('/api/auth/register', $this->payload())->assertCreated();
 
-        Notification::assertNothingSent();
+        Notification::assertNotSentTo($this->admin, NewOrganizerApplicationNotification::class);
     }
 
     public function test_flagging_an_event_emails_every_active_admin(): void

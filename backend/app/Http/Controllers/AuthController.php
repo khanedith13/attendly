@@ -10,8 +10,10 @@ use App\Models\User;
 use App\Services\AdminAlerts;
 use App\Services\AdminTwoFactor;
 use App\Services\AuditLogger;
+use App\Services\EmailVerification;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -25,7 +27,8 @@ class AuthController extends Controller
     public function register(
         RegisterRequest $request,
         AuditLogger $audit,
-        AdminAlerts $alerts
+        AdminAlerts $alerts,
+        EmailVerification $verification
     ): JsonResponse {
         $data = $request->validated();
 
@@ -57,11 +60,13 @@ class AuthController extends Controller
             );
 
             return $user;
-        });
+            });
 
-        if ($user->role === 'organizer') {
-            $alerts->newOrganizerApplication($user);
-        }
+            $verification->send($user);
+    
+            if ($user->role === 'organizer') {
+                $alerts->newOrganizerApplication($user);
+            }
 
         return response()->json([
             'user' => new UserResource($user),
@@ -103,6 +108,19 @@ class AuthController extends Controller
 
             return response()->json([
                 'message' => 'This account has been suspended. Contact an administrator.',
+            ], 403);
+        }
+        if (! $user->hasVerifiedEmail()) {
+            $audit->record(
+                $user,
+                'Login blocked (email not verified)',
+                $email,
+                'failed'
+            );
+
+            return response()->json([
+                'message' => 'Verify your email before logging in. Check your inbox for the link.',
+                'code' => 'email_not_verified',
             ], 403);
         }
 
@@ -189,6 +207,51 @@ class AuthController extends Controller
         $user->currentAccessToken()?->delete();
 
         return response()->noContent();
+    }
+
+    public function verifyEmail(
+        Request $request,
+        int $id,
+        string $hash,
+        AuditLogger $audit
+    ): RedirectResponse {
+        $login = rtrim((string) config('app.frontend_url'), '/').'/login';
+        $user = User::find($id);
+
+        if (
+            ! $request->hasValidSignature()
+            || ! $user
+            || ! hash_equals(sha1($user->getEmailForVerification()), $hash)
+        ) {
+            return redirect()->away($login.'?verified=invalid');
+        }
+
+        if (! $user->hasVerifiedEmail() && $user->markEmailAsVerified()) {
+            $audit->record($user, 'Email verified', $user->email);
+        }
+
+        return redirect()->away($login.'?verified=1');
+    }
+
+    public function resendVerification(
+        Request $request,
+        EmailVerification $verification
+    ): \Illuminate\Http\Response {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:150'],
+        ]);
+
+        $user = User::where(
+            'email',
+            Str::lower(trim($validated['email']))
+        )->first();
+
+        if ($user && $user->status !== 'suspended') {
+            $verification->send($user);
+        }
+
+        // Do not reveal whether the email address belongs to an account.
+        return response()->noContent(202);
     }
 
     public function me(Request $request): JsonResponse

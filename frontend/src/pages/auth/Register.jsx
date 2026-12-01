@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Button from "../../components/Button";
 import FormField from "../../components/FormField";
+import Notice from "../../components/Notice";
 import RoleTabs from "../../components/RoleTabs";
 import Stepper from "../../components/Stepper";
 import AuthLayout from "../../layouts/AuthLayout";
@@ -50,6 +51,7 @@ export default function Register() {
   const [role, setRole] = useState("student");
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState({});
+  const adminSelected = role === "admin";
 
   function handleChange(event) {
     const { name, value, type, checked } = event.target;
@@ -105,6 +107,12 @@ export default function Register() {
 
       <Stepper steps={["Account", "Profile", "Verify"]} current={1} />
       <RoleTabs value={role} onChange={setRole} />
+
+      {adminSelected && (
+        <Notice tone="info">
+          Admin accounts cannot be self-registered. An existing administrator creates them.
+        </Notice>
+      )}
 
       <form className="auth__form" onSubmit={handleSubmit} noValidate>
         <div className="auth__row">
@@ -172,7 +180,12 @@ export default function Register() {
 
         {errors.form && <p className="auth__form-error">{errors.form}</p>}
 
-        <Button type="submit" size="lg" className="btn--block" disabled={submitting}>
+        <Button
+        type="submit"
+        size="lg"
+        className="btn--block"
+        disabled={submitting || adminSelected}
+      >
           {submitting ? "Creating account..." : "Create account"}
         </Button>
       </form>

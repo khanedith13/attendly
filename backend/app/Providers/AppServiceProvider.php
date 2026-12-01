@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Services\SessionTimeout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -28,6 +30,13 @@ class AppServiceProvider extends ServiceProvider
     {
         JsonResource::withoutWrapping();
 
+        // Reject a token that has been idle longer than the admin's session
+        // timeout. Sanctum calls this before it refreshes last_used_at.
+        Sanctum::authenticateAccessTokensUsing(
+            fn ($accessToken, bool $isValid): bool => $isValid
+                && app(SessionTimeout::class)->isActive($accessToken)
+        );
+
         RateLimiter::for('login', function (Request $request) {
             $email = Str::lower(trim((string) $request->input('email')));
 
@@ -38,12 +47,20 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(3)->by($request->ip());
         });
 
+        RateLimiter::for('two-factor', function (Request $request) {
+            return Limit::perMinute(10)->by($request->ip());
+        });
+
         RateLimiter::for('forgot-password', function (Request $request) {
             return Limit::perMinute(3)->by($request->ip());
         });
 
         RateLimiter::for('reset-password', function (Request $request) {
             return Limit::perMinute(5)->by($request->ip());
+        });
+
+        RateLimiter::for('organizer-reminders', function (Request $request) {
+            return Limit::perMinute(5)->by('user:'.$request->user()?->id.'|'.$request->ip());
         });
 
         // Many students share one school network at an event, so the IP limit is

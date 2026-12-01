@@ -46,12 +46,14 @@ const art = (
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
+  const { login, verifyTwoFactor } = useAuth();
 
   const [role, setRole] = useState("student");
   const [form, setForm] = useState({ email: "", password: "", remember: false });
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [challenge, setChallenge] = useState(null);
+  const [code, setCode] = useState("");
   const [showForgot, setShowForgot] = useState(false);
   const closeForgot = useCallback(() => setShowForgot(false), []);
 
@@ -69,6 +71,24 @@ export default function Login() {
     return next;
   }
 
+  function finishLogin(user) {
+    const returnTo = location.state?.from;
+    const isAttendanceDestination =
+      returnTo?.pathname?.startsWith("/check-in/") ||
+      returnTo?.pathname?.startsWith("/check-out/");
+
+    navigate(
+      isAttendanceDestination
+        ? {
+            pathname: returnTo.pathname,
+            search: returnTo.search ?? "",
+            hash: returnTo.hash ?? "",
+          }
+        : homePath(user.role),
+      { replace: true },
+    );
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     const next = validate();
@@ -77,25 +97,19 @@ export default function Login() {
 
     setSubmitting(true);
     try {
-      const user = await login(
+      const result = await login(
         { email: form.email, password: form.password, remember: form.remember },
         role,
       );
-      const returnTo = location.state?.from;
-      const isAttendanceDestination =
-        returnTo?.pathname?.startsWith("/check-in/") ||
-        returnTo?.pathname?.startsWith("/check-out/");
 
-      navigate(
-        isAttendanceDestination
-          ? {
-              pathname: returnTo.pathname,
-              search: returnTo.search ?? "",
-              hash: returnTo.hash ?? "",
-            }
-          : homePath(user.role),
-        { replace: true },
-      );
+      // Admins with two-factor on must enter the emailed code next.
+      if (result.twoFactorRequired) {
+        setChallenge(result.challenge);
+        setCode("");
+        return;
+      }
+
+      finishLogin(result);
     } catch (error) {
       setErrors({
         ...firstErrors(error.errors),
@@ -104,6 +118,72 @@ export default function Login() {
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleCodeSubmit(event) {
+    event.preventDefault();
+
+    if (!/^\d{6}$/.test(code.trim())) {
+      setErrors({ code: "Enter the 6-digit code." });
+      return;
+    }
+
+    setErrors({});
+    setSubmitting(true);
+    try {
+      const user = await verifyTwoFactor({ challenge, code, remember: form.remember }, role);
+      finishLogin(user);
+    } catch (error) {
+      setErrors({ form: error.message });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function backToLogin() {
+    setChallenge(null);
+    setCode("");
+    setErrors({});
+  }
+
+  if (challenge) {
+    return (
+      <AuthLayout art={art} showLogo>
+        <h2 className="auth__title">Check your email</h2>
+        <p className="auth__lead">Enter the 6-digit login code we sent to your school email.</p>
+
+        <form className="auth__form" onSubmit={handleCodeSubmit} noValidate>
+          <FormField
+            id="code"
+            name="code"
+            type="text"
+            label="Login code"
+            placeholder="123456"
+            value={code}
+            onChange={(event) => {
+              setCode(event.target.value);
+              setErrors({});
+            }}
+            error={errors.code}
+            autoComplete="one-time-code"
+            inputMode="numeric"
+            maxLength={6}
+          />
+
+          {errors.form && <p className="auth__form-error">{errors.form}</p>}
+
+          <Button type="submit" size="lg" className="btn--block" disabled={submitting}>
+            {submitting ? "Verifying..." : "Verify and log in"}
+          </Button>
+        </form>
+
+        <p className="auth__foot">
+          <button type="button" className="auth__link-btn" onClick={backToLogin}>
+            Back to log in
+          </button>
+        </p>
+      </AuthLayout>
+    );
   }
 
   return (
@@ -123,7 +203,7 @@ export default function Login() {
           name="email"
           type="email"
           label="School Gmail"
-          placeholder="student@school.edu.ph"
+          placeholder="student@usjr.edu.ph"
           value={form.email}
           onChange={handleChange}
           error={errors.email}

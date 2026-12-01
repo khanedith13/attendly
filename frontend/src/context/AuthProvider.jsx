@@ -13,17 +13,15 @@ export default function AuthProvider({ children }) {
   // On first load, restore the session (if any) from storage.
   useEffect(() => {
     refreshPublicSettings();
-  
+
     authService
       .getCurrentUser()
       .then(setUser)
       .finally(() => setLoading(false));
   }, []);
 
-  const login = useCallback(async (credentials, expectedRole) => {
-    const { user: loggedIn } = await authService.login(credentials);
-
-    // The role tab on the login screen must match the real account role.
+  // The role tab on the login screen must match the real account role.
+  const acceptUser = useCallback(async (loggedIn, expectedRole) => {
     if (expectedRole && loggedIn.role !== expectedRole) {
       await authService.logout();
       throw new ApiError(
@@ -35,6 +33,29 @@ export default function AuthProvider({ children }) {
     setUser(loggedIn);
     return loggedIn;
   }, []);
+
+  // Returns { twoFactorRequired, challenge } when an emailed code is needed next.
+  const login = useCallback(
+    async (credentials, expectedRole) => {
+      const data = await authService.login(credentials);
+
+      if (data.twoFactorRequired) {
+        return data;
+      }
+
+      return acceptUser(data.user, expectedRole);
+    },
+    [acceptUser],
+  );
+
+  const verifyTwoFactor = useCallback(
+    async (details, expectedRole) => {
+      const { user: loggedIn } = await authService.verifyTwoFactor(details);
+
+      return acceptUser(loggedIn, expectedRole);
+    },
+    [acceptUser],
+  );
 
   const register = useCallback((data) => authService.register(data), []);
 
@@ -50,8 +71,8 @@ export default function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, refreshUser }),
-    [user, loading, login, register, logout, refreshUser],
+    () => ({ user, loading, login, verifyTwoFactor, register, logout, refreshUser }),
+    [user, loading, login, verifyTwoFactor, register, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

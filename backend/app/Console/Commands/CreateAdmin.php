@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -15,12 +16,24 @@ class CreateAdmin extends Command
 
     protected $description = 'Create an active admin account with a password typed at the prompt';
 
-    public function handle(): int
+    public function handle(SettingsService $settings): int
     {
         $email = Str::lower(trim($this->argument('email')));
 
         if (User::query()->where('email', $email)->exists()) {
             $this->components->error('A user with this email already exists.');
+
+            return self::FAILURE;
+        }
+
+        $domain = Str::lower(ltrim(trim($settings->string('school_domain')), '@'));
+
+        if (
+            $settings->bool('require_school_gmail')
+            && $domain !== ''
+            && ! str_ends_with($email, '@'.$domain)
+        ) {
+            $this->components->error("Use an @{$domain} email address.");
 
             return self::FAILURE;
         }

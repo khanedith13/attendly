@@ -90,4 +90,15 @@ class Event extends Model
     {
         return Carbon::parse($this->event_date->toDateString().' '.$this->end_time);
     }
+
+    /**
+     * The date and time range as shown in emails, for example
+     * "Monday, December 7, 2026, 9:00 AM to 12:00 PM".
+     */
+    public function getScheduleTextAttribute(): string
+    {
+        return $this->starts_at->format('l, F j, Y, g:i A')
+            .' to '
+            .$this->ends_at->format('g:i A');
+    }
 }

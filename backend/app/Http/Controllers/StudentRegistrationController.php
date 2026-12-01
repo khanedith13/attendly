@@ -5,13 +5,15 @@ namespace App\Http\Controllers;
 use App\Http\Resources\RegistrationResource;
 use App\Models\Registration;
 use App\Services\RegistrationService;
+use App\Services\StudentEmails;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class StudentRegistrationController extends Controller
 {
     public function __construct(
-        private readonly RegistrationService $registrationService
+        private readonly RegistrationService $registrationService,
+        private readonly StudentEmails $emails
     ) {
     }
 
@@ -24,6 +26,8 @@ class StudentRegistrationController extends Controller
             $request->user(),
             $event
         );
+
+        $this->emails->registrationConfirmed($registration);
 
         return response()->json([
             'message' => 'You have successfully registered for this event.',

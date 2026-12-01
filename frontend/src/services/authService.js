@@ -1,12 +1,33 @@
 import api from "../api/axios";
 import { storage } from "../utils/storage";
-import { readUsers, saveUsers } from "./userStore";
 
 export async function login({ email, password, remember = true }) {
   const { data } = await api.post("/auth/login", {
     email: email.trim().toLowerCase(),
     password,
     remember,
+  });
+
+  // An admin with two-factor on gets a challenge instead of a session.
+  if (data.twoFactorRequired) {
+    return data;
+  }
+
+  storage.setSession(
+    {
+      token: data.token,
+      user: data.user,
+    },
+    { remember },
+  );
+
+  return data;
+}
+
+export async function verifyTwoFactor({ challenge, code, remember = true }) {
+  const { data } = await api.post("/auth/two-factor", {
+    challenge,
+    code: code.trim(),
   });
 
   storage.setSession(
@@ -57,33 +78,15 @@ export async function getCurrentUser() {
   }
 }
 
-// Keep this temporarily because organizerService.saveOrganizerProfile
-// still calls it until Step 25.
-export async function updateProfile(userId, { name }) {
-  saveUsers(
-    readUsers().map((user) =>
-      user.id === userId ? { ...user, name } : user,
-    ),
-  );
-}
-
-// Password changes are handled by accountService through the API.
+// The server answers 202 for every email, so an error here is a real problem
+// (offline, rate limited) and is shown to the person.
 export async function requestPasswordReset(email) {
-  try {
-    await api.post("/auth/forgot-password", {
-      email: email.trim().toLowerCase(),
-    });
-  } catch {
-    // Always show the same result to avoid revealing whether an email exists.
-  }
+  await api.post("/auth/forgot-password", {
+    email: email.trim().toLowerCase(),
+  });
 }
 
-export async function resetPassword({
-  token,
-  email,
-  password,
-  password_confirmation,
-}) {
+export async function resetPassword({ token, email, password, password_confirmation }) {
   const { data } = await api.post("/auth/reset-password", {
     token,
     email: email.trim().toLowerCase(),

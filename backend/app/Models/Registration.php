@@ -34,6 +34,7 @@ class Registration extends Model
     {
         return [
             'registered_at' => 'datetime',
+            'reminder_sent_at' => 'datetime',
         ];
     }
 

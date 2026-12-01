@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\UpdateEventReviewRequest;
 use App\Http\Resources\EventResource;
 use App\Models\Event;
+use App\Services\AdminAlerts;
 use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 
@@ -24,7 +25,8 @@ class AdminEventController extends Controller
     public function updateReview(
         UpdateEventReviewRequest $request,
         int $event,
-        AuditLogger $audit
+        AuditLogger $audit,
+        AdminAlerts $alerts
     ): JsonResponse|EventResource {
         $target = Event::withCounts()->findOrFail($event);
 
@@ -52,6 +54,10 @@ class AdminEventController extends Controller
         };
 
         $audit->record($request->user(), $action, $target->title);
+
+        if ($data['status'] === 'flagged' && ! $wasFlagged) {
+            $alerts->eventFlagged($target);
+        }
 
         return new EventResource(
             $target->fresh()->load('organizer')->loadCount([

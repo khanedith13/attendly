@@ -5,7 +5,7 @@ const SETTINGS_KEY = "attendly_settings_v1";
 
 export const defaultSettings = {
   platformName: "Attendly",
-  schoolDomain: "school.edu.ph",
+  schoolDomain: "usjr.edu.ph",
   requireSchoolGmail: true,
   requireEventApproval: false,
   allowOrganizerSignup: true,
@@ -15,6 +15,7 @@ export const defaultSettings = {
   twoFactorAdmins: false,
   emailNewOrganizer: true,
   emailFlaggedEvent: true,
+  selfieRetentionDays: 90,
 };
 
 export function readSettings() {

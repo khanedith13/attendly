@@ -1,5 +1,7 @@
 <?php
 
+use App\Jobs\RecordQueueHeartbeat;
+use App\Services\Heartbeats;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -19,3 +21,10 @@ Schedule::command('events:send-reminders')
 Schedule::command('attendance:purge-selfies')
     ->dailyAt('03:00')
     ->withoutOverlapping();
+
+Schedule::call(fn () => app(Heartbeats::class)->recordScheduler())
+    ->name('scheduler-heartbeat')
+    ->everyMinute();
+
+Schedule::job(new RecordQueueHeartbeat)
+    ->everyMinute();

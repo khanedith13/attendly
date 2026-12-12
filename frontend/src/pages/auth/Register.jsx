@@ -181,11 +181,11 @@ export default function Register() {
         {errors.form && <p className="auth__form-error">{errors.form}</p>}
 
         <Button
-        type="submit"
-        size="lg"
-        className="btn--block"
-        disabled={submitting || adminSelected}
-      >
+          type="submit"
+          size="lg"
+          className="btn--block"
+          disabled={submitting || adminSelected}
+        >
           {submitting ? "Creating account..." : "Create account"}
         </Button>
       </form>

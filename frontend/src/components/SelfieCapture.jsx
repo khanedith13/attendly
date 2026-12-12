@@ -118,8 +118,8 @@ export default function SelfieCapture({ onCapture }) {
       )}
 
       <Notice tone="info">
-        Your selfie is only used to verify your attendance. The organizer of this event can see it, and it is
-        deleted automatically {readSettings().selfieRetentionDays} days after the event.
+        Your selfie is only used to verify your attendance. The organizer of this event can see it,
+        and it is deleted automatically {readSettings().selfieRetentionDays} days after the event.
       </Notice>
 
       <div className="attendance__center">

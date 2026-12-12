@@ -79,8 +79,7 @@ export default function Login() {
   function finishLogin(user) {
     const returnTo = location.state?.from;
     const isAttendanceDestination =
-      returnTo?.pathname?.startsWith("/check-in/") ||
-      returnTo?.pathname?.startsWith("/check-out/");
+      returnTo?.pathname?.startsWith("/check-in/") || returnTo?.pathname?.startsWith("/check-out/");
 
     navigate(
       isAttendanceDestination
@@ -213,14 +212,14 @@ export default function Login() {
 
       {location.state?.registered && (
         <p className="auth__notice">
-        Account created. Check your email for a link to verify it, then log in.
-      </p>
-    )}
-    {verified === "1" && <p className="auth__notice">Email verified. You can now log in.</p>}
-    {verified === "invalid" && (
-      <p className="auth__form-error">
-        That verification link is invalid or has expired. Log in to get a new one.
-      </p>
+          Account created. Check your email for a link to verify it, then log in.
+        </p>
+      )}
+      {verified === "1" && <p className="auth__notice">Email verified. You can now log in.</p>}
+      {verified === "invalid" && (
+        <p className="auth__form-error">
+          That verification link is invalid or has expired. Log in to get a new one.
+        </p>
       )}
 
       <RoleTabs value={role} onChange={setRole} />

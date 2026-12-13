@@ -1,598 +1,351 @@
-# Attendly --- Event Registration and Attendance System
+# Attendly: Event Registration and Attendance System
 
-Attendly is a web-based campus event platform for managing event
-discovery, registration, QR-assisted attendance, and event
-administration. It provides separate workspaces for **Students**,
-**Organizers**, and **Admins**.
+Attendly is a web-based campus event platform for publishing events, registering
+students, and recording attendance in and out with QR codes and selfies. It has
+separate workspaces for **Students**, **Organizers** and **Admins**.
 
-> **Project status:** Requirements and architecture baseline. This
-> README is based on the supplied Attendly UI/requirements PDF, SRS
-> v1.0, ERD, and web architecture diagram. Update the setup instructions
-> and repository structure to match the actual implementation as
-> development progresses.
+## Contents
 
-## Table of Contents
+- [Features](#features)
+- [Technology stack](#technology-stack)
+- [Architecture](#architecture)
+- [Repository layout](#repository-layout)
+- [Database](#database)
+- [Local setup](#local-setup)
+- [Docker](#docker)
+- [Configuration](#configuration)
+- [Scheduled and background tasks](#scheduled-and-background-tasks)
+- [Tests and code quality](#tests-and-code-quality)
+- [Deployment](#deployment)
+- [Security and privacy](#security-and-privacy)
+- [Not included](#not-included)
+- [Project documentation](#project-documentation)
 
--   [Overview](#overview)
--   [User Roles](#user-roles)
--   [Core Features](#core-features)
--   [Technology Stack](#technology-stack)
--   [System Architecture](#system-architecture)
--   [Database Design](#database-design)
--   [Prerequisites](#prerequisites)
--   [Local Development Setup](#local-development-setup)
--   [Environment Configuration](#environment-configuration)
--   [Running the Application](#running-the-application)
--   [Production Deployment Overview](#production-deployment-overview)
--   [Security Notes](#security-notes)
--   [Known Decisions and Items to
-    Confirm](#known-decisions-and-items-to-confirm)
--   [Project Documentation](#project-documentation)
+## Features
 
-## Overview
+### Accounts
 
-Attendly centralizes the event lifecycle for a campus:
+- Students and organizers sign up with a school email address (`@usjr.edu.ph`
+  by default). Admin accounts cannot be created through sign-up.
+- The email address must be verified before the first login.
+- Organizer accounts start as **pending** until an admin approves them. Pending
+  organizers can save drafts but cannot publish.
+- Password reset by email. A reset signs the account out everywhere.
+- Optional emailed 6-digit login code for admins (off by default).
+- In-app notification bell for each role.
 
-1.  Students create accounts using an approved school email domain.
-2.  Students browse available campus events and register.
-3.  Organizers create and manage events, monitor registrations, and
-    generate separate QR codes for attendance in and attendance out.
-4.  Students record arrival and departure by scanning the relevant QR
-    code. A manual attendance option is available when scanning is
-    unavailable.
-5.  Organizers review attendee and attendance records and export
-    attendee information.
-6.  Admins manage platform users, organizers, events, attendance,
-    settings, reports, and audit activity.
+### Students
 
-The system uses role-based access so each account is presented with the
-functions appropriate to its role.
+- Browse events, register, and cancel a registration before the event starts.
+- View registrations and tickets.
+- Attendance in and out by scanning the event's QR codes, with a selfie each
+  time, followed by an on-screen receipt.
+- Maintain student ID, course and year level, notification preferences and
+  password.
 
-## User Roles
+### Guest attendance (no login)
 
-  -----------------------------------------------------------------------
-  Role                                Responsibilities
-  ----------------------------------- -----------------------------------
-  **Student**                         Create an account, browse and
-                                      register for events, view
-                                      registrations and QR tickets,
-                                      record attendance in/out, view
-                                      attendance history, and manage
-                                      profile settings.
+Opening a QR link while logged out shows a form for student ID, name, email,
+course and year level, plus a selfie. The details must match the profile of a
+student who is registered for that event.
 
-  **Organizer**                       Manage an organization profile,
-                                      create/save/publish events,
-                                      configure capacity and registration
-                                      settings, generate
-                                      arrival/departure QR codes, review
-                                      attendees and registrations, send
-                                      reminders, and export CSV data.
+### Organizers
 
-  **Admin**                           Manage users and roles, review
-                                      organizer applications, moderate
-                                      event submissions, inspect flagged
-                                      items, manage platform settings,
-                                      review attendance and reports, and
-                                      inspect audit activity.
-  -----------------------------------------------------------------------
+- Dashboard with event, registration and attendance summaries.
+- Create, edit, publish and cancel events (categories: Technology, Leadership,
+  Career, Community).
+- Separate Attendance In and Attendance Out QR codes per event, which can be
+  refreshed and downloaded.
+- Attendee list with attendance selfies, registration list and CSV export.
+- Send a reminder message by email to registered students.
+- Organization profile and notification preferences.
 
-## Core Features
+### Admins
 
-### Authentication and accounts
+- Dashboard and review queue.
+- Add and update users; approve, reject, suspend and reactivate organizers.
+- Approve or flag events.
+- Platform-wide attendance records and audit log.
+- CSV export of admin lists and reports.
+- Settings: school domain, event approval, organizer sign-up, late grace period,
+  automatic absence marking, session timeout, admin two-factor and email alerts.
 
--   Login with role selection for Student, Organizer, or Admin.
--   Account creation using an official school Gmail address / approved
-    school domain.
--   Registration form validation and password confirmation.
--   Role-aware access to application features.
--   Logout and profile/security management.
+### Rules worth knowing
 
-### Student features
+| Rule | Behaviour |
+| --- | --- |
+| Capacity | Registration is refused when the event is full. |
+| Registration window | Closes when the event starts. |
+| Attendance in | Only during the event's scheduled time. |
+| Late | Checked in more than 15 minutes after the start (configurable). |
+| Absent | Set automatically after the event for students who never checked in. |
+| One session at a time | A student must check out before checking in elsewhere. |
+| Event approval | Off by default. When on, published events wait for an admin. |
+| Flagged events | Hidden from students, and attendance is blocked. |
+| Session timeout | 60 minutes of inactivity (configurable). Logins last 1 day, or 30 days with "remember me". |
 
--   Dashboard with attendance summaries and upcoming registered events.
--   Browse, search, filter, and sort campus events.
--   View event details such as schedule, venue, and capacity.
--   Register for events and view registration status.
--   View registration tickets / QR information.
--   Attendance In and Attendance Out using QR scanning.
--   Manual attendance fallback when the scanner is unavailable.
--   Profile, profile-picture, notification-preference, and password
-    management.
+## Technology stack
 
-### Organizer features
+| Layer | Technology |
+| --- | --- |
+| Frontend | React 19, React Router 7, Axios, plain CSS |
+| Frontend build | Vite 8 |
+| QR codes | `qrcode.react` (generate), `@zxing/browser` (scan) |
+| Backend | PHP 8.4, Laravel 13 (JSON API only) |
+| Authentication | Laravel Sanctum bearer tokens |
+| Database | MySQL 8 (the only supported database) |
+| Queue, cache, sessions | Database drivers |
+| Containers | Docker Compose with nginx and PHP-FPM |
 
--   Dashboard with event, registration, and attendance summaries.
--   Create events with title, category, description, venue, date,
-    start/end time, and capacity.
--   Save event drafts and publish events.
--   Configure school-email registration and confirmation settings.
--   Generate, refresh, and download separate Attendance In and
-    Attendance Out QR codes.
--   View and search attendee details and attendance states.
--   Review upcoming registrations and waiting-list information.
--   Export attendee/registration information to CSV.
--   Manage organization contact details and notification preferences.
+## Architecture
 
-### Admin features
-
--   Platform dashboard and review queue.
--   User and role management.
--   Organizer application review and organization management.
--   Event approval, moderation, and flagged-event review.
--   Platform settings for registration, attendance, security, and
-    notifications.
--   Platform-wide attendance records and reports.
--   Audit-log interface.
-
-## Technology Stack
-
-The following stack is identified in the supplied web architecture and
-SRS.
-
-  -----------------------------------------------------------------------
-  Layer                   Technology              Purpose
-  ----------------------- ----------------------- -----------------------
-  Frontend                HTML, CSS, JavaScript   Page structure,
-                                                  styling, and browser
-                                                  interactions
-
-  Frontend framework      React                   Component-based user
-                                                  interface
-
-  Frontend build tool     Vite                    Frontend development
-                                                  server and build
-                                                  process
-
-  Backend                 PHP                     Server-side runtime
-
-  Application framework   Laravel 13              Routing, controllers,
-                                                  validation,
-                                                  authorization, models,
-                                                  and application logic
-
-  View/template layer     Blade                   Laravel templating /
-                                                  server-rendered views
-                                                  where used
-
-  Database                MySQL 8.4 LTS           Persistent relational
-                                                  data
-
-  Web server              Nginx                   HTTP server / reverse
-                                                  proxy
-
-  PHP process manager     PHP-FPM                 Executes PHP requests
-                                                  in production
-
-  Cache and queue         Redis                   Cache and queue support
-                                                  in the production
-                                                  architecture
-
-  Background processing   Laravel queue worker    Processes queued jobs
-
-  Scheduled processing    Laravel scheduler       Runs scheduled tasks
-
-  Transport security      HTTPS / Let's Encrypt   TLS certificates for
-                                                  production
-  -----------------------------------------------------------------------
-
-The architecture shows the frontend communicating with the backend
-through HTTP/API requests using JSON. The final endpoint list,
-authentication mechanism, and API contract are implementation decisions
-to be documented in the codebase.
-
-## System Architecture
-
-The high-level request flow is:
-
-``` text
-Student / Organizer / Admin
-            |
-       HTTPS / Browser
-            |
-            v
-  React + HTML + CSS + JavaScript
-       (Vite frontend)
-            |
-       HTTP / JSON API
-            |
-            v
- Laravel 13 + PHP + Blade
-  - Routes and Middleware
-  - Controllers
-  - Form Requests / Validation
-  - Policies / Authorization
-  - Models and Services
-  - Notifications and Jobs
-            |
-            v
-        MySQL 8.4
-            |
-            v
- Production environment:
- Nginx + PHP-FPM + Redis
- Queue Worker + Scheduler
- HTTPS / Let's Encrypt
-```
-
-### Main backend responsibilities
-
--   **Routes and middleware:** Map incoming requests and apply
-    request/session controls.
--   **Controllers:** Coordinate application requests and responses.
--   **Form Requests:** Validate incoming data.
--   **Policies / authorization:** Enforce role and resource permissions
-    on the server.
--   **Models and services:** Represent database entities and implement
-    application/data logic.
--   **Notifications and jobs:** Support asynchronous notifications and
-    background work.
--   **Queue worker and scheduler:** Process queued and scheduled tasks
-    in production.
-
-## Database Design
-
-The supplied ERD identifies five core relational tables.
-
-  -----------------------------------------------------------------------
-  Table                   Purpose                 Important fields shown
-                                                  in the ERD
-  ----------------------- ----------------------- -----------------------
-  `users`                 Account identity and    `id`, `name`, `email`,
-                          role                    `password`, `role`,
-                                                  `created_at`,
-                                                  `updated_at`
-
-  `event_organizers`      Organization profile    `id`, `user_id`,
-                          linked to a user        `organization_name`,
-                                                  `contact_number`,
-                                                  timestamps
-
-  `events`                Event details, creator, `id`, `title`,
-                          and organizer           `description`, `venue`,
-                                                  `event_date`,
-                                                  `start_time`,
-                                                  `end_time`, `capacity`,
-                                                  `status`, `created_by`,
-                                                  `organizer_id`,
-                                                  timestamps
-
-  `registrations`         Links a user to an      `id`, `user_id`,
-                          event                   `event_id`, `qr_token`,
-                                                  `status`,
-                                                  `registered_at`
-
-  `attendances`           Attendance session for  `id`,
-                          a registration          `registration_id`,
-                                                  `time_in`, `time_out`,
-                                                  `attendance_status`,
-                                                  timestamps
-  -----------------------------------------------------------------------
-
-### Entity relationships
-
--   A user can have an organizer profile through
-    `event_organizers.user_id`.
--   An organizer profile is associated with events through
-    `events.organizer_id`.
--   An event records its creator through `events.created_by`, which
-    references a user.
--   A registration connects a user and an event through
-    `registrations.user_id` and `registrations.event_id`.
--   An attendance record belongs to a registration through
-    `attendances.registration_id`.
-
-``` text
-users
-  | \
-  |  \---- event_organizers
-  |                 |
-  |                 v
-  |               events
-  |                 |
-  v                 v
-registrations <-----+
+```text
+Browser
   |
   v
-attendances
+React single-page app  (Vite dev server, static host or nginx)
+  |
+  |  JSON over HTTP, /api/...
+  v
+Laravel API  -->  MySQL
+  |                 ^
+  |                 |
+  +-- scheduler and queue worker
+  +-- private file storage (attendance selfies)
+  +-- mail server (verification, reset, login code, reminders, alerts)
 ```
 
-The ERD is the core data model, not necessarily the complete final
-schema. For example, student ID/course fields shown in the UI and the
-Admin audit log are not represented as dedicated fields/tables in the
-supplied ERD. Confirm their implementation before relying on them.
+The backend separates controllers, form requests (validation), middleware
+(role and account status) and services (registration, attendance, reminders,
+absence marking and settings).
 
-## Prerequisites
+## Repository layout
 
-Install the tools and services appropriate to the repository and target
-environment:
+```text
+backend/     Laravel API (app, routes, database, tests)
+frontend/    React application
+docker/      Dockerfiles and nginx configuration
+deploy/      Production env template, worker config, backup scripts
+docs/        Requirements, design, database and deployment documents
+docker-compose.yml
+start-attendly.bat
+```
 
--   PHP version compatible with the Laravel 13 project and all required
-    PHP extensions.
--   Composer.
--   Node.js and npm.
--   MySQL 8.4 LTS (or the version approved for the project).
--   Git.
--   A browser for local testing.
+## Database
 
-For production, the supplied architecture additionally identifies Linux,
-Nginx, PHP-FPM, Redis, a Laravel queue worker, the Laravel scheduler,
-and HTTPS using Let's Encrypt.
+Application tables:
 
-> Exact PHP/Node versions, PHP extensions, Redis version, and server
-> sizing are not specified in the supplied artifacts. Check the actual
-> dependency files (`composer.json`, `package.json`, and lockfiles)
-> before installing versions.
+| Table | Holds |
+| --- | --- |
+| `users` | Accounts, role, status, student ID, course, year level, preferences |
+| `event_organizers` | Organization profile, one per organizer user |
+| `events` | Schedule, venue, capacity, status, review status, the two QR tokens |
+| `registrations` | One per student and event, `registered` or `cancelled` |
+| `attendances` | One per registration: time in/out, `present`, `late` or `absent`, selfie paths |
+| `settings` | Platform settings as key/value pairs |
+| `audit_logs` | Actor, action, target, result and IP address |
 
-## Local Development Setup
+```text
+users 1--0..1 event_organizers 1--* events 1--* registrations 1--0..1 attendances
+users 1--* registrations
+users 1--* audit_logs
+```
 
-The following is a conventional Laravel-based starting workflow. It
-assumes the repository contains a Laravel application with Composer and
-npm manifests. Adjust commands if the actual repository structure
-differs.
+Laravel also creates its own tables for tokens, password resets, cache,
+sessions and queued jobs. The migrations in `backend/database/migrations` are
+the source of truth.
 
-### 1. Clone the repository
+## Local setup
 
-``` bash
+### Requirements
+
+- PHP 8.4.1 or newer, with the usual Laravel extensions including `pdo_mysql`
+- Composer
+- Node.js 20.19+ or 22.13+, with npm
+- MySQL 8
+- Git
+
+### 1. Clone
+
+```bash
 git clone https://github.com/khanedith13/attendly.git
-cd <repository-folder>
+cd attendly
 ```
 
-### 2. Install backend dependencies
+### 2. Create the database
 
-``` bash
-composer install
-```
-
-### 3. Configure the environment
-
-``` bash
-cp .env.example .env
-php artisan key:generate
-```
-
-On Windows Command Prompt, use:
-
-``` bat
-copy .env.example .env
-```
-
-Edit `.env` and configure the local database and other services. See
-[Environment Configuration](#environment-configuration).
-
-### 4. Create the database
-
-Create a MySQL database for the local project, for example:
-
-``` sql
+```sql
 CREATE DATABASE attendly;
 ```
 
-Set the matching database name, username, and password in `.env`.
+### 3. Backend
 
-### 5. Run database migrations
+```bash
+cd backend
+composer install
+cp .env.example .env          # Windows Command Prompt: copy .env.example .env
+php artisan key:generate
+```
 
-``` bash
+Set the `DB_*` values in `.env`, then:
+
+```bash
 php artisan migrate
-```
-
-Load the default platform settings (this creates no accounts or events):
-
-``` bash
-php artisan db:seed
-```
-
-Create the first admin account with a password you type at the prompt:
-
-``` bash
+php artisan db:seed           # default settings only, no accounts or events
 php artisan attendly:create-admin you@usjr.edu.ph "Your Name"
-```
-
-The project ships no demo accounts or default credentials.
-
-### 6. Install frontend dependencies
-
-``` bash
-npm install
-```
-
-### 7. Start the development processes
-
-In separate terminal windows, run the Laravel development server and
-Vite:
-
-``` bash
 php artisan serve
 ```
 
-``` bash
+The admin command asks for a password of at least 12 characters. The project
+ships no demo accounts or default passwords.
+
+### 4. Frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+cp .env.example .env.local    # API address: http://127.0.0.1:8000/api
 npm run dev
 ```
 
-Open the local URL printed by `php artisan serve` in your browser. The
-exact frontend/backend development arrangement depends on how React,
-Vite, and Blade are integrated in the repository.
+Open <http://localhost:5173>.
 
-### 8. Build frontend assets
+### 5. Background processes
 
-For a production frontend build:
+In two more terminals, from `backend`:
 
-``` bash
-npm run build
+```bash
+php artisan queue:work        # delivers organizer reminders
+php artisan schedule:work     # absences, automatic reminders, selfie purge
 ```
 
-## Environment Configuration
+### Email during development
 
-A typical Laravel `.env` file requires application and database settings
-similar to the following. Use the actual `.env.example` supplied in the
-repository as the source of truth.
+`MAIL_MAILER=log` is the default, so no email is sent. Verification links, reset
+links and login codes are written to `backend/storage/logs/laravel.log`. Open
+the verification link from there before logging in with a new account.
 
-``` dotenv
-APP_NAME=Attendly
-APP_ENV=local
-APP_KEY=
-APP_DEBUG=true
-APP_URL=http://127.0.0.1:8000
+### Scanning from a phone
 
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=attendly
-DB_USERNAME=root
-DB_PASSWORD=
+Browsers allow camera access only on HTTPS pages (or `localhost`). QR codes
+point to the address the organizer is using, so codes generated on `localhost`
+do not work on another device.
+
+### Windows shortcut
+
+After the setup above, `start-attendly.bat` starts the backend and frontend
+servers, opens the project in VS Code and opens the Chrome profile picker. It
+does not start MySQL, the queue worker or the scheduler.
+
+## Docker
+
+Runs MySQL, the API, the frontend, a queue worker and the scheduler.
+
+```bash
+cp backend/.env.example backend/.env
+docker compose up --build -d
+docker compose exec app php artisan db:seed --force
+docker compose exec app php artisan attendly:create-admin admin@usjr.edu.ph "Admin Name"
 ```
 
-Do not commit `.env`, credentials, API keys, mail passwords, or
-production secrets to Git. Keep `APP_DEBUG=false` in production.
+Open <http://localhost:8080>. See [docs/DOCKER.md](docs/DOCKER.md).
 
-The SRS also identifies settings and integrations that must be
-configured during implementation, including the allowed school email
-domain, email/notification provider, QR-code expiration behavior, and
-queue/cache configuration. Their exact environment variable names depend
-on the implementation.
+## Configuration
 
-## Running the Application
+`backend/.env` (see `.env.example`):
 
-Typical local development processes:
+| Variable | Purpose |
+| --- | --- |
+| `APP_URL` | Backend address |
+| `FRONTEND_URL` | Frontend address, used in email links |
+| `CORS_ALLOWED_ORIGINS` | Origins allowed to call the API |
+| `SCHOOL_DOMAIN` | Initial allowed email domain; set it before seeding |
+| `SELFIE_RETENTION_DAYS` | Days selfies are kept after an event (default 90) |
+| `APP_TIMEZONE` | Timezone for event times (default `Asia/Manila`) |
+| `DB_*` | MySQL connection |
+| `MAIL_*` | Outgoing email |
 
-  -----------------------------------------------------------------------
-  Process                 Command                 Purpose
-  ----------------------- ----------------------- -----------------------
-  Laravel                 `php artisan serve`     Runs the local Laravel
-                                                  application
+`frontend/.env.local`:
 
-  Vite                    `npm run dev`           Serves frontend assets
-                                                  during development
+| Variable | Purpose |
+| --- | --- |
+| `VITE_API_BASE_URL` | API address including `/api`; required for production builds |
 
-  Database migrations     `php artisan migrate`   Creates/updates
-                                                  database tables
+Never commit `.env` files or secrets.
 
-  Frontend build          `npm run build`         Compiles production
-                                                  frontend assets
-  -----------------------------------------------------------------------
+## Scheduled and background tasks
 
-If queued jobs are implemented locally, start a worker in another
-terminal:
+| Task | When | Effect |
+| --- | --- | --- |
+| `attendance:mark-absent` | Every 5 minutes | Marks no-shows of ended events |
+| `events:send-reminders` | Every 5 minutes | Emails students about events starting within 24 hours |
+| `attendance:purge-selfies` | Daily at 03:00 | Deletes selfies past the retention period |
+| Heartbeats | Every minute | Lets the preflight check confirm the scheduler and worker run |
 
-``` bash
-php artisan queue:work
+## Tests and code quality
+
+Backend tests use a MySQL database named `attendly_test`. Create it first; the
+connection settings are in `backend/phpunit.xml`.
+
+```bash
+cd backend
+php artisan test
 ```
 
-If scheduled tasks are implemented, run Laravel's scheduler using the
-method appropriate for your local operating system. In production,
-configure the server scheduler/cron to invoke Laravel's scheduler
-regularly.
+Frontend:
 
-## Production Deployment Overview
+```bash
+cd frontend
+npm run lint
+npm run format:check
+npm run build                 # needs VITE_API_BASE_URL
+```
 
-The supplied architecture describes a Linux VPS/server deployment:
+## Deployment
 
-1.  Configure the Linux server and install the required PHP
-    runtime/extensions, Composer, Node.js build tooling, MySQL, Redis,
-    Nginx, and PHP-FPM.
-2.  Deploy the application code and install production dependencies.
-3.  Configure production environment variables and secrets.
-4.  Build frontend assets.
-5.  Configure MySQL and apply reviewed migrations.
-6.  Configure Nginx to serve the Laravel application's `public`
-    directory and pass PHP requests to PHP-FPM.
-7.  Configure Redis where used for cache and queues.
-8.  Run the Laravel queue worker under a process manager.
-9.  Configure the Laravel scheduler.
-10. Configure HTTPS using Let's Encrypt.
-11. Apply Laravel production settings, including disabled debug output,
-    correct file permissions, and protected environment files.
-12. Establish backups, monitoring, and a tested recovery procedure.
+The backend runs on a Linux server with HTTPS, cron and a supervised queue
+worker. The frontend is a static build that can be hosted separately, for
+example on Vercel.
 
-Production server sizing, Linux distribution/version, network topology,
-backup schedule, recovery objectives, and scaling strategy are not
-specified in the supplied architecture and must be decided during
-deployment planning.
+- [Deployment guide](docs/deployment.md)
+- [Pre-deployment checklist](docs/pre-deploy-checklist.md)
 
-## Security Notes
+On the server, `php artisan attendly:preflight` checks the production settings.
 
--   Enforce authorization on the backend; hiding frontend links is not
-    sufficient.
--   Validate input on both the client and server, especially for
-    persisted data and privileged actions.
--   Store passwords using secure password hashing. Never store plaintext
-    passwords.
--   Restrict account creation to configured/verified school email
-    domains.
--   Require manual attendance identity details to match the registered
-    profile as specified in the requirements.
--   Protect QR attendance flows. The UI baseline calls for separate
-    In/Out codes, refresh/expiry, and scanner protection; token design,
-    expiry rules, and replay prevention need technical approval.
--   Protect personal information such as names, school email addresses,
-    student identifiers, registrations, and attendance timestamps.
--   Do not expose credentials or internal error details in user-facing
-    messages.
--   Use HTTPS in production and keep secrets outside source control.
--   Limit attendee personal-data visibility to authorized organizers.
+## Security and privacy
 
-## Known Decisions and Items to Confirm
+- Role and account-status checks are enforced by the API.
+- Login, sign-up, password reset, verification, guest attendance and organizer
+  reminders are rate limited.
+- Suspended accounts cannot log in or record attendance.
+- Selfies are stored privately, served through access-controlled or signed
+  links, and deleted after the retention period. Attendance records remain.
+- Account activity and administrative actions are written to the audit log.
 
-The SRS marks several details as **TBD / To Confirm** because they are
-not fully defined in the supplied artifacts. Resolve these before
-treating the implementation as complete:
+## Not included
 
--   Exact allowed values for role, event, registration, and attendance
-    status enums.
--   Final database constraints, including unique email/QR token rules,
-    nullability, indexes, and foreign-key behavior.
--   Student profile fields such as student ID and course/program, which
-    appear in the UI but are not shown in the supplied ERD.
--   Persistence model and retention policy for the Admin audit log,
-    which is not shown as a table in the ERD.
--   Password-reset workflow and notification mechanism.
--   Exact API endpoints, HTTP methods, request/response schemas,
-    authentication mechanism, pagination, and API versioning.
--   QR token generation, cryptographic design, expiration, refresh, and
-    duplicate/replay-scan handling.
--   Notification providers, channels, templates, retry behavior, and
-    delivery expectations.
--   Exact organizer reminder-message channel/provider.
--   Admin permission granularity and audit-log immutability/retention.
--   Quantitative performance, availability, accessibility, backup, and
-    recovery targets.
--   Production server sizing and infrastructure details.
+- Waiting list for full events
+- Profile picture upload
+- Demo data
 
-Do not treat sample names, event records, dashboard numbers, or dates
-displayed in the UI mockup as production data.
+## Project documentation
 
-## Project Documentation
+These are in `docs/`. The requirements, design and planning documents predate
+parts of the current code.
 
-The supplied project artifacts are the baseline references for design
-and development:
+| File | Contents |
+| --- | --- |
+| `attendly_SRS.docx` | Software requirements specification |
+| `Attendly_High_Level_Design.docx` | High-level design |
+| `Attendly_Low_Level_Design.docx` | Low-level design |
+| `Attendly_Web Architecture.png` | Architecture diagram |
+| `Attendly_WBS.xlsx` | Work breakdown structure |
+| `Attendly_Figma.zip` | UI design export |
+| `database/schema-decisions.md` | Database decisions |
+| `database/Updated Attendly SQL.sql` | SQL schema |
+| `Updated Attendly ERD.mwb` | MySQL Workbench ERD |
+| `DOCKER.md`, `deployment.md`, `pre-deploy-checklist.md` | Running and deploying |
 
-  -----------------------------------------------------------------------
-  Document                            Description
-  ----------------------------------- -----------------------------------
-  `attendly.pdf`                      UI and screen-level requirements
-                                      for student, organizer, and admin
-                                      workflows
-
-  `attendly_SRS.docx`                 Software Requirements
-                                      Specification, version 1.0
-
-  `ERD MODEL_SPEC3(1).png`            Core relational database model
-
-  `Web Architecture(1).png`           Frontend, backend, database, and
-                                      production architecture
-  -----------------------------------------------------------------------
-
-Keep these documents in the project documentation folder if they are
-intended to be versioned with the repository. Do not commit confidential
-or personal information unless authorized.
-
-------------------------------------------------------------------------
-
-## License
-
-No license was specified in the supplied project documents. Add a
-`LICENSE` file and identify the project's license before distributing or
-reusing the code.
-
-## Contributors
-
-Add the project team members and their roles here.
+No `LICENSE` file is included.

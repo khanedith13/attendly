@@ -38,6 +38,7 @@ separate workspaces for **Students**, **Organizers** and **Admins**.
 
 - Browse events, register, and cancel a registration before the event starts.
 - View registrations and tickets.
+- Receive a confirmation email on registration (when the organizer enables it).
 - Attendance in and out by scanning the event's QR codes, with a selfie each
   time, followed by an on-screen receipt.
 - Maintain student ID, course and year level, notification preferences and
@@ -112,7 +113,7 @@ Laravel API  -->  MySQL
   |                 |
   +-- scheduler and queue worker
   +-- private file storage (attendance selfies)
-  +-- mail server (verification, reset, login code, reminders, alerts)
+  +-- mail server (verification, reset, login code, confirmations, reminders, alerts)
 ```
 
 The backend separates controllers, form requests (validation), middleware
@@ -327,7 +328,7 @@ On the server, `php artisan attendly:preflight` checks the production settings.
 ## Not included
 
 - Waiting list for full events
-- Profile picture upload
+- Saving a profile picture (the upload control only previews it)
 - Demo data
 
 ## Project documentation

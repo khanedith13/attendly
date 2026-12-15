@@ -14,6 +14,7 @@ import Pagination from "../../components/Pagination";
 import PersonCell from "../../components/PersonCell";
 import Pill from "../../components/Pill";
 import SearchInput from "../../components/SearchInput";
+import SelfieThumbnail from "../../components/SelfieThumbnail";
 import TopbarPortal from "../../components/TopbarPortal";
 import { useAsyncData } from "../../hooks/useAsyncData";
 import { useAuth } from "../../hooks/useAuth";
@@ -114,33 +115,15 @@ export default function Attendees() {
             ["in", row.selfieIn],
             ["out", row.selfieOut],
           ].map(
-            ([direction, image]) =>
-              image && (
-                <button
+            ([direction, saved]) =>
+              saved && (
+                <SelfieThumbnail
                   key={direction}
-                  type="button"
-                  aria-label={`View attendance ${direction} selfie for ${row.name}`}
-                  onClick={() => setSelectedSelfie({ direction, image, name: row.name })}
-                  style={{
-                    padding: 0,
-                    border: 0,
-                    borderRadius: 6,
-                    background: "transparent",
-                    cursor: "pointer",
-                  }}
-                >
-                  <img
-                    src={image}
-                    alt={`${direction === "in" ? "Check-in" : "Check-out"} selfie`}
-                    style={{
-                      display: "block",
-                      width: 42,
-                      height: 42,
-                      borderRadius: 6,
-                      objectFit: "cover",
-                    }}
-                  />
-                </button>
+                  registrationId={row.id}
+                  direction={direction}
+                  name={row.name}
+                  onOpen={(image) => setSelectedSelfie({ direction, image, name: row.name })}
+                />
               ),
           )}
           {!row.selfieIn && !row.selfieOut && "—"}

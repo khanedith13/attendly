@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly backup of the Attendly database and the selfie files.
+# Nightly backup of the Attendly database (attendance selfies are stored in it).
 #
 # Usage:   bash deploy/backup.sh /path/to/backup-folder
 # Options: APP_DIR=/var/www/attendly/backend   where the backend lives
@@ -23,13 +23,8 @@ mysqldump \
   --host="$(env_value DB_HOST)" \
   --port="$(env_value DB_PORT)" \
   --user="$(env_value DB_USERNAME)" \
-  --single-transaction --no-tablespaces --routines \
+  --single-transaction --no-tablespaces --routines --hex-blob \
   "$(env_value DB_DATABASE)" | gzip > "$BACKUP_DIR/attendly-db-$STAMP.sql.gz"
-
-SELFIES="$APP_DIR/storage/app/private/attendance"
-if [ -d "$SELFIES" ]; then
-  tar -czf "$BACKUP_DIR/attendly-selfies-$STAMP.tar.gz" -C "$APP_DIR/storage/app/private" attendance
-fi
 
 find "$BACKUP_DIR" -name 'attendly-*' -type f -mtime +"$KEEP_DAYS" -delete
 

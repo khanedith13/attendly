@@ -7,8 +7,6 @@ use App\Http\Requests\GuestCheckOutRequest;
 use App\Http\Resources\AttendanceReceiptResource;
 use App\Services\AttendanceService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Storage;
-use Throwable;
 
 class GuestAttendanceController extends Controller
 {
@@ -19,18 +17,7 @@ class GuestAttendanceController extends Controller
 
     public function checkIn(GuestCheckInRequest $request): JsonResponse
     {
-        $data = $request->validated();
-        $path = $request->file('selfie')->store('attendance/selfies', 'local');
-
-        try {
-            $attendance = $this->attendanceService->checkInGuest([
-                ...$data,
-                'selfie_in_path' => $path,
-            ]);
-        } catch (Throwable $exception) {
-            Storage::disk('local')->delete($path);
-            throw $exception;
-        }
+        $attendance = $this->attendanceService->checkInGuest($request->validated());
 
         return response()->json([
             'message' => 'Guest attendance in has been recorded.',
@@ -40,18 +27,7 @@ class GuestAttendanceController extends Controller
 
     public function checkOut(GuestCheckOutRequest $request): JsonResponse
     {
-        $data = $request->validated();
-        $path = $request->file('selfie')->store('attendance/selfies', 'local');
-
-        try {
-            $attendance = $this->attendanceService->checkOutGuest([
-                ...$data,
-                'selfie_out_path' => $path,
-            ]);
-        } catch (Throwable $exception) {
-            Storage::disk('local')->delete($path);
-            throw $exception;
-        }
+        $attendance = $this->attendanceService->checkOutGuest($request->validated());
 
         return response()->json([
             'message' => 'Guest attendance out has been recorded.',

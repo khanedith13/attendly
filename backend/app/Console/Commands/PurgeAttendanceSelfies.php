@@ -3,8 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Models\Attendance;
+use App\Models\AttendanceSelfie;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Storage;
 
 class PurgeAttendanceSelfies extends Command
 {
@@ -26,27 +26,16 @@ class PurgeAttendanceSelfies extends Command
         $purged = 0;
 
         Attendance::query()
-            ->where(function ($query): void {
-                $query->whereNotNull('selfie_in_path')
-                    ->orWhereNotNull('selfie_out_path');
-            })
+            ->whereHas('selfies')
             ->whereHas('registration.event', function ($query) use ($cutoff): void {
                 $query->where('events.event_date', '<', $cutoff);
             })
             ->chunkById(200, function ($attendances) use (&$purged): void {
-                foreach ($attendances as $attendance) {
-                    Storage::disk('local')->delete(array_filter([
-                        $attendance->selfie_in_path,
-                        $attendance->selfie_out_path,
-                    ]));
+                AttendanceSelfie::query()
+                    ->whereIn('attendance_id', $attendances->modelKeys())
+                    ->delete();
 
-                    $attendance->update([
-                        'selfie_in_path' => null,
-                        'selfie_out_path' => null,
-                    ]);
-
-                    $purged++;
-                }
+                $purged += $attendances->count();
             });
 
         $this->components->info("Deleted the selfies of {$purged} attendance record(s).");

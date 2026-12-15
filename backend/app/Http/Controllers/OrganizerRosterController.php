@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Resources\EventResource;
+use App\Models\AttendanceSelfie;
 use App\Models\Event;
 use App\Models\Registration;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class OrganizerRosterController extends Controller
 {
@@ -37,7 +37,7 @@ class OrganizerRosterController extends Controller
         }
 
         $rows = Registration::query()
-            ->with(['user', 'attendance'])
+            ->with(['user', 'attendance.selfies'])
             ->where('event_id', $event->id)
             ->where('status', 'registered')
             ->orderByDesc('registered_at')
@@ -54,8 +54,8 @@ class OrganizerRosterController extends Controller
                 'status' => $registration->status,
                 'timeIn' => $registration->attendance?->time_in?->toIso8601String(),
                 'timeOut' => $registration->attendance?->time_out?->toIso8601String(),
-                'selfieIn' => filled($registration->attendance?->selfie_in_path),
-                'selfieOut' => filled($registration->attendance?->selfie_out_path),
+                'selfieIn' => (bool) $registration->attendance?->hasSelfie('in'),
+                'selfieOut' => (bool) $registration->attendance?->hasSelfie('out'),
             ]);
 
         return response()->json([
@@ -85,18 +85,7 @@ class OrganizerRosterController extends Controller
             403
         );
 
-        $path = $direction === 'in'
-            ? $registration->attendance?->selfie_in_path
-            : $registration->attendance?->selfie_out_path;
-
-        abort_unless(
-            $path && Storage::disk('local')->exists($path),
-            404
-        );
-
-        return response()->file(
-            Storage::disk('local')->path($path)
-        );
+        return AttendanceSelfie::responseFor($registration->attendance?->id, $direction);
     }
 
     public function registrations(Request $request): JsonResponse

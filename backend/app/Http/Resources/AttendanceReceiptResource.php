@@ -45,11 +45,7 @@ class AttendanceReceiptResource extends JsonResource
     /** Return a 30 minute signed link to the selfie, or null when none was saved. */
     private function selfieUrl(Attendance $attendance, string $direction): ?string
     {
-        $path = $direction === 'in'
-            ? $attendance->selfie_in_path
-            : $attendance->selfie_out_path;
-
-        if (blank($path)) {
+        if (! $attendance->hasSelfie($direction)) {
             return null;
         }
 

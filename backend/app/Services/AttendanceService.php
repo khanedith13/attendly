@@ -6,6 +6,7 @@ use App\Models\Attendance;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -58,12 +59,12 @@ class AttendanceService
                 $user,
                 $event,
                 $registration,
-                $data['selfie_in_path'] ?? null,
+                $data['selfie'],
             );
         }, 3);
     }
 
-        /** Record attendance-in after matching a guest's details to a registration. */
+    /** Record attendance-in after matching a guest's details to a registration. */
     public function checkInGuest(array $data): Attendance
     {
         return DB::transaction(function () use ($data): Attendance {
@@ -107,7 +108,7 @@ class AttendanceService
                 $user,
                 $event,
                 $registration,
-                $data['selfie_in_path'] ?? null,
+                $data['selfie'],
             );
         }, 3);
     }
@@ -152,7 +153,7 @@ class AttendanceService
 
             return $this->recordCheckOut(
                 $registration,
-                $data['selfie_out_path'] ?? null,
+                $data['selfie'],
             );
         }, 3);
     }
@@ -193,7 +194,7 @@ class AttendanceService
 
             return $this->recordCheckOut(
                 $registration,
-                $data['selfie_out_path'] ?? null,
+                $data['selfie'],
             );
         }, 3);
     }
@@ -202,7 +203,7 @@ class AttendanceService
         User $user,
         Event $event,
         Registration $registration,
-        ?string $selfiePath,
+        UploadedFile $selfie,
     ): Attendance {
         $activeSession = Attendance::query()
             ->whereNotNull('time_in')
@@ -239,15 +240,16 @@ class AttendanceService
             'time_in' => $now,
             'time_out' => null,
             'attendance_status' => $now->gt($lateAfter) ? 'late' : 'present',
-            'selfie_in_path' => $selfiePath,
         ])->save();
+
+        $this->saveSelfie($attendance, 'in', $selfie);
 
         return $attendance->fresh(['registration.event', 'registration.user']);
     }
 
     private function recordCheckOut(
         Registration $registration,
-        ?string $selfiePath,
+        UploadedFile $selfie,
     ): Attendance {
         $attendance = $registration->attendance()->lockForUpdate()->first();
 
@@ -259,10 +261,24 @@ class AttendanceService
 
         $attendance->forceFill([
             'time_out' => now(),
-            'selfie_out_path' => $selfiePath,
         ])->save();
 
+        $this->saveSelfie($attendance, 'out', $selfie);
+
         return $attendance->fresh(['registration.event', 'registration.user']);
+    }
+
+    /**
+     * Store the image bytes in the database. Callers run inside a transaction,
+     * so the selfie is saved or rolled back together with the attendance.
+     */
+    private function saveSelfie(Attendance $attendance, string $direction, UploadedFile $selfie): void
+    {
+        $attendance->selfies()->create([
+            'direction' => $direction,
+            'mime_type' => $selfie->getMimeType(),
+            'image' => $selfie->get(),
+        ]);
     }
 
     private function findGuestRegistration(Event $event, array $data): Registration

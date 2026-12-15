@@ -76,10 +76,8 @@ class GuestAttendanceApiTest extends TestCase
             ->firstOrFail();
 
         $this->assertNotNull($attendance->time_in);
-        $this->assertNotNull($attendance->selfie_in_path);
-        $this->assertNull($attendance->selfie_out_path);
-
-        $this->assertTrue(Storage::disk('local')->exists($attendance->selfie_in_path));
+        $this->assertTrue($attendance->hasSelfie('in'));
+        $this->assertFalse($attendance->hasSelfie('out'));
     }
 
     public function test_guest_can_check_out_after_checking_in(): void
@@ -108,12 +106,8 @@ class GuestAttendanceApiTest extends TestCase
             ->firstOrFail();
 
         $this->assertNotNull($attendance->time_out);
-        $this->assertNotNull($attendance->selfie_in_path);
-        $this->assertNotNull($attendance->selfie_out_path);
-        $this->assertNotSame($attendance->selfie_in_path, $attendance->selfie_out_path);
-
-        $this->assertTrue(Storage::disk('local')->exists($attendance->selfie_in_path));
-        $this->assertTrue(Storage::disk('local')->exists($attendance->selfie_out_path));
+        $this->assertTrue($attendance->hasSelfie('in'));
+        $this->assertTrue($attendance->hasSelfie('out'));
     }
 
     public function test_guest_check_in_rejects_student_details_that_do_not_match(): void

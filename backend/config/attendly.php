@@ -20,9 +20,8 @@ return [
     | Selfie retention
     |--------------------------------------------------------------------------
     |
-    | How many days after an event its attendance selfies are kept. After that
-    | the attendance:purge-selfies command deletes the image files and clears
-    | the saved paths. The attendance records themselves are never deleted.
+    | the attendance:purge-selfies command deletes the stored images from the
+    | database. The attendance records themselves are never deleted.
     |
     */
 

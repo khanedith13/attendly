@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Attendance;
+use App\Models\AttendanceSelfie;
 use App\Models\Event;
 use App\Models\EventOrganizer;
 use App\Models\Registration;
@@ -55,36 +56,85 @@ class AttendanceEvidenceApiTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_logged_in_student_attendance_in_and_out_save_selfie_evidence(): void
+    public function test_selfie_bytes_are_saved_in_the_database_for_in_and_out(): void
     {
+        // Real JPEG header plus bytes that are not valid UTF-8, to prove nothing is altered.
+        $inBytes = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00".random_bytes(200_000);
+        $outBytes = "\xFF\xD8\xFF\xE0\x00\x10JFIF\x00".random_bytes(200_000);
+
         Sanctum::actingAs($this->student);
 
         $this->postJson('/api/student/attendance/check-in', [
             'qr_token' => $this->event->qr_in_token,
-            'selfie' => $this->selfie('in.png'),
+            'selfie' => UploadedFile::fake()->createWithContent('in.jpg', $inBytes),
         ])->assertCreated();
-
-        $attendance = Attendance::query()
-            ->where('registration_id', $this->registration->id)
-            ->firstOrFail();
-
-        $this->assertNotNull($attendance->selfie_in_path);
-        $this->assertNull($attendance->selfie_out_path);
-        $this->assertTrue(Storage::disk('local')->exists($attendance->selfie_in_path));
 
         Carbon::setTestNow($this->testNow->copy()->addMinutes(45));
 
         $this->postJson('/api/student/attendance/check-out', [
             'qr_token' => $this->event->qr_out_token,
-            'selfie' => $this->selfie('out.png'),
+            'selfie' => UploadedFile::fake()->createWithContent('out.jpg', $outBytes),
         ])->assertOk();
 
-        $attendance->refresh();
+        $attendance = Attendance::query()
+            ->where('registration_id', $this->registration->id)
+            ->firstOrFail();
 
-        $this->assertNotNull($attendance->selfie_out_path);
-        $this->assertNotSame($attendance->selfie_in_path, $attendance->selfie_out_path);
-        $this->assertTrue(Storage::disk('local')->exists($attendance->selfie_in_path));
-        $this->assertTrue(Storage::disk('local')->exists($attendance->selfie_out_path));
+        $this->assertDatabaseCount('attendance_selfies', 2);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        foreach (['in' => $inBytes, 'out' => $outBytes] as $direction => $bytes) {
+            $selfie = AttendanceSelfie::query()
+                ->where('attendance_id', $attendance->id)
+                ->where('direction', $direction)
+                ->firstOrFail();
+
+            $this->assertSame('image/jpeg', $selfie->mime_type);
+            $this->assertSame($bytes, $selfie->image);
+        }
+    }
+
+    public function test_the_events_organizer_can_view_both_selfies(): void
+    {
+        $this->checkInAndOut();
+
+        Sanctum::actingAs($this->event->organizer->user);
+
+        $this->getJson('/api/organizer/attendees?event_id='.$this->event->id)
+            ->assertOk()
+            ->assertJsonPath('rows.0.selfieIn', true)
+            ->assertJsonPath('rows.0.selfieOut', true);
+
+        foreach (['in', 'out'] as $direction) {
+            $response = $this->get($this->organizerSelfieUrl($direction))
+                ->assertOk()
+                ->assertHeader('Content-Type', 'image/png')
+                ->assertHeader('Cache-Control', 'no-store, private');
+
+            $this->assertSame("{$direction}-image", $response->getContent());
+        }
+    }
+
+    public function test_another_organizer_cannot_view_the_selfies(): void
+    {
+        $this->checkInAndOut();
+
+        $otherUser = User::factory()->organizer()->create(['status' => 'active']);
+        EventOrganizer::query()->create([
+            'user_id' => $otherUser->id,
+            'organization_name' => 'Other Organization',
+        ]);
+
+        Sanctum::actingAs($otherUser);
+
+        $this->getJson($this->organizerSelfieUrl('in'))->assertForbidden();
+    }
+
+    public function test_the_organizer_gets_not_found_when_there_is_no_selfie(): void
+    {
+        Sanctum::actingAs($this->event->organizer->user);
+
+        $this->getJson($this->organizerSelfieUrl('in'))->assertNotFound();
     }
 
     public function test_logged_in_student_cannot_check_out_when_the_event_is_flagged(): void
@@ -107,7 +157,7 @@ class AttendanceEvidenceApiTest extends TestCase
             'registration_id' => $this->registration->id,
             'time_out' => null,
         ]);
-        $this->assertCount(1, Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 1);
     }
 
     public function test_guest_cannot_check_out_when_the_event_is_flagged(): void
@@ -130,12 +180,32 @@ class AttendanceEvidenceApiTest extends TestCase
             'registration_id' => $this->registration->id,
             'time_out' => null,
         ]);
-        $this->assertCount(1, Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 1);
     }
 
     private function flagEvent(): void
     {
         Event::query()->whereKey($this->event->id)->update(['review_status' => 'flagged']);
+    }
+
+    private function checkInAndOut(): void
+    {
+        Sanctum::actingAs($this->student);
+
+        $this->postJson('/api/student/attendance/check-in', [
+            'qr_token' => $this->event->qr_in_token,
+            'selfie' => UploadedFile::fake()->createWithContent('in.png', 'in-image'),
+        ])->assertCreated();
+
+        $this->postJson('/api/student/attendance/check-out', [
+            'qr_token' => $this->event->qr_out_token,
+            'selfie' => UploadedFile::fake()->createWithContent('out.png', 'out-image'),
+        ])->assertOk();
+    }
+
+    private function organizerSelfieUrl(string $direction): string
+    {
+        return "/api/organizer/attendees/{$this->registration->id}/selfie/{$direction}";
     }
 
     private function selfie(string $name): UploadedFile

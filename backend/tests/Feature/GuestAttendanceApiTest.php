@@ -123,7 +123,7 @@ class GuestAttendanceApiTest extends TestCase
 
         $this->assertDatabaseCount('attendances', 0);
 
-        $this->assertCount(0, Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 0);
     }
 
     public function test_guest_check_in_rejects_a_student_without_an_active_registration(): void
@@ -138,7 +138,7 @@ class GuestAttendanceApiTest extends TestCase
 
         $this->assertDatabaseCount('attendances', 0);
 
-        $this->assertCount(0, Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 0);
     }
 
     public function test_guest_check_in_rejects_an_unknown_valid_format_qr_token(): void
@@ -204,7 +204,7 @@ class GuestAttendanceApiTest extends TestCase
 
         $this->assertDatabaseCount('attendances', 1);
 
-        $this->assertCount(1, Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 1);
     }
 
     public function test_guest_cannot_check_out_without_an_active_attendance_session(): void

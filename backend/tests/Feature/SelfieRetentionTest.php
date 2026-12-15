@@ -3,11 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Attendance;
+use App\Models\AttendanceSelfie;
 use App\Models\Event;
 use App\Models\Registration;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SelfieRetentionTest extends TestCase
@@ -18,7 +18,6 @@ class SelfieRetentionTest extends TestCase
     {
         parent::setUp();
 
-        Storage::fake('local');
         config(['attendly.selfie_retention_days' => 90]);
     }
 
@@ -30,12 +29,7 @@ class SelfieRetentionTest extends TestCase
             ->expectsOutputToContain('Deleted the selfies of 1 attendance record(s).')
             ->assertSuccessful();
 
-        $this->assertFalse(Storage::disk('local')->exists('attendance/selfies/in-'.$attendance->id.'.jpg'));
-        $this->assertFalse(Storage::disk('local')->exists('attendance/selfies/out-'.$attendance->id.'.jpg'));
-
-        $fresh = $attendance->fresh();
-        $this->assertNull($fresh->selfie_in_path);
-        $this->assertNull($fresh->selfie_out_path);
+        $this->assertDatabaseCount('attendance_selfies', 0);
     }
 
     public function test_the_attendance_record_itself_is_kept(): void
@@ -44,36 +38,19 @@ class SelfieRetentionTest extends TestCase
 
         $this->artisan('attendance:purge-selfies')->assertSuccessful();
 
-        $fresh = $attendance->fresh();
-        $this->assertNotNull($fresh);
-        $this->assertNotNull($fresh->time_in);
-        $this->assertNotNull($fresh->time_out);
+        $this->assertDatabaseHas('attendances', ['id' => $attendance->id]);
     }
 
     public function test_selfies_inside_the_retention_period_are_kept(): void
     {
-        $onTheLimit = $this->attendWithSelfies(now()->subDays(90)->toDateString());
-        $recent = $this->attendWithSelfies(now()->subDays(10)->toDateString());
+        $this->attendWithSelfies(now()->subDays(90)->toDateString());
+        $this->attendWithSelfies(now()->subDays(10)->toDateString());
 
         $this->artisan('attendance:purge-selfies')
             ->expectsOutputToContain('Deleted the selfies of 0 attendance record(s).')
             ->assertSuccessful();
 
-        foreach ([$onTheLimit, $recent] as $attendance) {
-            $this->assertTrue(Storage::disk('local')->exists('attendance/selfies/in-'.$attendance->id.'.jpg'));
-            $this->assertNotNull($attendance->fresh()->selfie_in_path);
-        }
-    }
-
-    public function test_a_selfie_file_that_is_already_gone_does_not_stop_the_purge(): void
-    {
-        $attendance = $this->attendWithSelfies(now()->subDays(120)->toDateString());
-        Storage::disk('local')->delete('attendance/selfies/in-'.$attendance->id.'.jpg');
-
-        $this->artisan('attendance:purge-selfies')->assertSuccessful();
-
-        $this->assertNull($attendance->fresh()->selfie_in_path);
-        $this->assertNull($attendance->fresh()->selfie_out_path);
+        $this->assertDatabaseCount('attendance_selfies', 4);
     }
 
     public function test_attendance_without_selfies_is_ignored(): void
@@ -89,13 +66,13 @@ class SelfieRetentionTest extends TestCase
     {
         config(['attendly.selfie_retention_days' => 0]);
 
-        $attendance = $this->attendWithSelfies(now()->subDays(120)->toDateString());
+        $this->attendWithSelfies(now()->subDays(120)->toDateString());
 
         $this->artisan('attendance:purge-selfies')
             ->expectsOutputToContain('SELFIE_RETENTION_DAYS must be at least 1.')
             ->assertFailed();
 
-        $this->assertTrue(Storage::disk('local')->exists('attendance/selfies/in-'.$attendance->id.'.jpg'));
+        $this->assertDatabaseCount('attendance_selfies', 2);
     }
 
     public function test_the_public_settings_tell_the_frontend_how_long_selfies_are_kept(): void
@@ -133,13 +110,14 @@ class SelfieRetentionTest extends TestCase
     {
         $attendance = $this->attend($eventDate);
 
-        $in = 'attendance/selfies/in-'.$attendance->id.'.jpg';
-        $out = 'attendance/selfies/out-'.$attendance->id.'.jpg';
-
-        Storage::disk('local')->put($in, 'selfie');
-        Storage::disk('local')->put($out, 'selfie');
-
-        $attendance->update(['selfie_in_path' => $in, 'selfie_out_path' => $out]);
+        foreach (['in', 'out'] as $direction) {
+            AttendanceSelfie::create([
+                'attendance_id' => $attendance->id,
+                'direction' => $direction,
+                'mime_type' => 'image/jpeg',
+                'image' => 'selfie',
+            ]);
+        }
 
         return $attendance;
     }

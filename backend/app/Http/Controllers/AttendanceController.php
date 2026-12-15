@@ -8,8 +8,6 @@ use App\Http\Resources\AttendanceReceiptResource;
 use App\Services\AttendanceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
-use Throwable;
 
 class AttendanceController extends Controller
 {
@@ -33,18 +31,10 @@ class AttendanceController extends Controller
     /** Record attendance-in for the authenticated student's registration. */
     public function checkIn(CheckInRequest $request): JsonResponse
     {
-        $data = $request->validated();
-        $path = $request->file('selfie')->store('attendance/selfies', 'local');
-
-        try {
-            $attendance = $this->attendanceService->checkIn(
-                $request->user(),
-                [...$data, 'selfie_in_path' => $path],
-            );
-        } catch (Throwable $exception) {
-            Storage::disk('local')->delete($path);
-            throw $exception;
-        }
+        $attendance = $this->attendanceService->checkIn(
+            $request->user(),
+            $request->validated(),
+        );
 
         return response()->json([
             'message' => 'Attendance in has been recorded.',
@@ -55,18 +45,10 @@ class AttendanceController extends Controller
     /** Close the authenticated student's active attendance session. */
     public function checkOut(CheckOutRequest $request): JsonResponse
     {
-        $data = $request->validated();
-        $path = $request->file('selfie')->store('attendance/selfies', 'local');
-
-        try {
-            $attendance = $this->attendanceService->checkOut(
-                $request->user(),
-                [...$data, 'selfie_out_path' => $path],
-            );
-        } catch (Throwable $exception) {
-            Storage::disk('local')->delete($path);
-            throw $exception;
-        }
+        $attendance = $this->attendanceService->checkOut(
+            $request->user(),
+            $request->validated(),
+        );
 
         return response()->json([
             'message' => 'Attendance out has been recorded.',

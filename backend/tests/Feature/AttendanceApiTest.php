@@ -106,7 +106,7 @@ class AttendanceApiTest extends TestCase
         ])->assertStatus(409);
 
         $this->assertDatabaseCount('attendances', 1);
-        $this->assertCount(1, Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 1);
     }
 
     public function test_student_cannot_have_two_active_event_sessions(): void
@@ -368,6 +368,6 @@ class AttendanceApiTest extends TestCase
         }
 
         $this->assertDatabaseCount('attendances', 0);
-        $this->assertSame([], Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 0);
     }
 }

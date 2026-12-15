@@ -107,7 +107,7 @@ class AttendanceValidationMatrixTest extends TestCase
         ])->assertNotFound();
 
         $this->assertDatabaseCount('attendances', 0);
-        $this->assertSame([], Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 0);
     }
 
     public function test_logged_in_student_cannot_check_out_with_the_attendance_in_qr_token(): void
@@ -145,7 +145,7 @@ class AttendanceValidationMatrixTest extends TestCase
         ])->assertNotFound();
 
         $this->assertDatabaseCount('attendances', 0);
-        $this->assertSame([], Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 0);
     }
 
     public function test_logged_in_student_cannot_check_in_after_the_event_ends(): void
@@ -211,7 +211,7 @@ class AttendanceValidationMatrixTest extends TestCase
         ])->assertNotFound();
 
         $this->assertDatabaseCount('attendances', 0);
-        $this->assertSame([], Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 0);
     }
 
     public function test_guest_cannot_use_the_qr_token_of_the_wrong_action(): void
@@ -256,7 +256,7 @@ class AttendanceValidationMatrixTest extends TestCase
         ])->assertNotFound();
 
         $this->assertDatabaseCount('attendances', 0);
-        $this->assertSame([], Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 0);
     }
 
     #[DataProvider('outsideScheduleTimes')]
@@ -271,7 +271,7 @@ class AttendanceValidationMatrixTest extends TestCase
         ])->assertStatus(409);
 
         $this->assertDatabaseCount('attendances', 0);
-        $this->assertSame([], Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 0);
     }
 
     public function test_guest_cannot_check_in_with_a_cancelled_registration(): void
@@ -382,7 +382,7 @@ class AttendanceValidationMatrixTest extends TestCase
             'registration_id' => $this->registration->id,
             'time_out' => null,
         ]);
-        $this->assertCount(1, Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 1);
     }
 
     public function test_logged_in_suspended_student_cannot_check_in(): void
@@ -397,7 +397,7 @@ class AttendanceValidationMatrixTest extends TestCase
         ])->assertForbidden();
 
         $this->assertDatabaseCount('attendances', 0);
-        $this->assertSame([], Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 0);
     }
 
     public function test_guest_cannot_check_in_with_a_suspended_account(): void
@@ -411,7 +411,7 @@ class AttendanceValidationMatrixTest extends TestCase
         ])->assertForbidden();
 
         $this->assertDatabaseCount('attendances', 0);
-        $this->assertSame([], Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 0);
     }
 
     public function test_guest_cannot_check_out_with_a_suspended_account(): void
@@ -436,7 +436,7 @@ class AttendanceValidationMatrixTest extends TestCase
             'registration_id' => $this->registration->id,
             'time_out' => null,
         ]);
-        $this->assertCount(1, Storage::disk('local')->allFiles('attendance/selfies'));
+        $this->assertDatabaseCount('attendance_selfies', 1);
     }
 
     /** @param array<string, string> $overrides */

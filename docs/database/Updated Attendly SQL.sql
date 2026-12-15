@@ -177,6 +177,29 @@ CREATE TABLE attendances (
     CONSTRAINT unique_registration_attendance UNIQUE (registration_id)
 );
 
+-- =========================================
+-- 5b. ATTENDANCE SELFIES (the check-in / check-out photo, stored in the database)
+-- =========================================
+CREATE TABLE attendance_selfies (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        attendance_id BIGINT UNSIGNED NOT NULL,
+        direction ENUM('in', 'out') NOT NULL,
+        mime_type VARCHAR(50) NOT NULL,
+        image MEDIUMBLOB NOT NULL,
+
+        created_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP
+            ON UPDATE CURRENT_TIMESTAMP,
+
+        CONSTRAINT fk_selfie_attendance
+            FOREIGN KEY (attendance_id)
+            REFERENCES attendances(id)
+            ON UPDATE CASCADE
+            ON DELETE CASCADE,
+
+        CONSTRAINT unique_attendance_selfie UNIQUE (attendance_id, direction)
+);
+
 
 -- =========================================
 -- 6. SETTINGS (key / value, edited on the Admin Settings screen)

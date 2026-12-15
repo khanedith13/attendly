@@ -82,7 +82,7 @@ After every deploy, restart it so it loads the new code: `sudo supervisorctl res
 php artisan attendly:preflight
 ```
 
-It checks the production settings, the database, the migrations, the admin account, selfie storage, and that the scheduler and the queue worker have really run in the last 5 minutes. Run it one minute after the cron entry and the worker are in place. Every line must say `PASS`. A `FAIL` line is followed by what to change.
+It checks the production settings, the database, the migrations, the admin account, and that the scheduler and the queue worker have really run in the last 5 minutes. Run it one minute after the cron entry and the worker are in place. Every line must say `PASS`. A `FAIL` line is followed by what to change.
 
 ## 8. Frontend
 
@@ -97,13 +97,13 @@ On Vercel, set `VITE_API_BASE_URL` in the project environment variables instead.
 
 ## 9. Selfie retention
 
-Selfies are deleted automatically 90 days after the event. Change the period with `SELFIE_RETENTION_DAYS` in `.env`. The daily 03:00 task `attendance:purge-selfies` deletes the image files and clears the saved paths. The attendance records stay. Students see the retention period on the selfie screen.
+Selfies are deleted automatically 90 days after the event. Change the period with `SELFIE_RETENTION_DAYS` in `.env`. The daily 03:00 task `attendance:purge-selfies` deletes the stored selfie images from the database. The attendance records stay. Students see the retention period on the selfie screen.
 
 You can run it by hand at any time: `php artisan attendance:purge-selfies`.
 
 ## 10. Backups
 
-`deploy/backup.sh` saves the database and the selfie folder. `deploy/restore-test.sh` proves a backup can be restored.
+`deploy/backup.sh` saves the database, which includes the attendance selfies. `deploy/restore-test.sh` proves a backup can be restored.
 
 ```bash
 sudo mkdir -p /var/backups/attendly

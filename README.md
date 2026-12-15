@@ -112,7 +112,6 @@ Laravel API  -->  MySQL
   |                 ^
   |                 |
   +-- scheduler and queue worker
-  +-- private file storage (attendance selfies)
   +-- mail server (verification, reset, login code, confirmations, reminders, alerts)
 ```
 
@@ -142,7 +141,8 @@ Application tables:
 | `event_organizers` | Organization profile, one per organizer user |
 | `events` | Schedule, venue, capacity, status, review status, the two QR tokens |
 | `registrations` | One per student and event, `registered` or `cancelled` |
-| `attendances` | One per registration: time in/out, `present`, `late` or `absent`, selfie paths |
+| `attendances` | One per registration: time in/out, `present`, `late` or `absent` |
+| `attendance_selfies` | The check-in and check-out selfie images of an attendance, stored in the database (one per direction) |
 | `settings` | Platform settings as key/value pairs |
 | `audit_logs` | Actor, action, target, result and IP address |
 
@@ -321,7 +321,7 @@ On the server, `php artisan attendly:preflight` checks the production settings.
 - Login, sign-up, password reset, verification, guest attendance and organizer
   reminders are rate limited.
 - Suspended accounts cannot log in or record attendance.
-- Selfies are stored privately, served through access-controlled or signed
+- Selfies are stored in the database, served through access-controlled or signed
   links, and deleted after the retention period. Attendance records remain.
 - Account activity and administrative actions are written to the audit log.
 

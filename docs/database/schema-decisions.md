@@ -14,6 +14,7 @@ erDiagram
     users ||--o{ registrations : makes
     events ||--o{ registrations : receives
     registrations ||--o| attendances : "checks in"
+    attendances ||--o{ attendance_selfies : "has"
     users ||--o{ audit_logs : performs
 
     users {
@@ -69,6 +70,13 @@ erDiagram
         datetime time_out
         enum attendance_status "present, absent, late"
     }
+    attendance_selfies {
+        bigint id PK
+        bigint attendance_id FK
+        enum direction "in, out"
+        varchar mime_type
+        mediumblob image
+    }
     settings {
         varchar key PK
         text value
@@ -108,6 +116,7 @@ erDiagram
 | registrations | `qr_token` is `CHAR(36)` | UUID tickets |
 | registrations | index on `(event_id, status)` | Fast counts for organizers |
 | attendances | check that `time_out` is not before `time_in` | Data integrity |
+| attendance_selfies | unique (`attendance_id`, `direction`) | One check-in and one check-out selfie per attendance |
 | settings | **new** | Admin Settings screen |
 | audit_logs | **new** | Audit Log screen (append-only) |
 

@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import Button from "../components/Button";
 import Card from "../components/Card";
 import FormField from "../components/FormField";
@@ -32,6 +32,7 @@ async function selfieFile(dataUrl) {
 
 export default function BrowserAttendance({ direction }) {
   const { token } = useParams();
+  const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const [guestStudent, setGuestStudent] = useState(emptyStudent);
   const [selfie, setSelfie] = useState("");
@@ -71,6 +72,11 @@ export default function BrowserAttendance({ direction }) {
   function handleStudentChange(event) {
     const { name, value } = event.target;
     setGuestStudent((current) => ({ ...current, [name]: value }));
+  }
+
+  function closeReceipt() {
+    setReceipt(null);
+    if (user) navigate("/student/registrations", { replace: true });
   }
 
   async function submitAttendance(event) {
@@ -214,7 +220,7 @@ export default function BrowserAttendance({ direction }) {
       </form>
 
       {receipt && (
-        <Modal title="Attendance receipt" onClose={() => setReceipt(null)} maxWidth={560}>
+        <Modal title="Attendance receipt" onClose={closeReceipt} maxWidth={560}>
           <div className="attendance__form">
             <p>
               <strong>Event:</strong> {receipt.event}
@@ -262,7 +268,7 @@ export default function BrowserAttendance({ direction }) {
                 style={{ width: "100%", maxWidth: 320, borderRadius: 12, alignSelf: "center" }}
               />
             )}
-            <Button variant="outline" className="btn--block" onClick={() => setReceipt(null)}>
+            <Button variant="outline" className="btn--block" onClick={closeReceipt}>
               Close receipt
             </Button>
           </div>
